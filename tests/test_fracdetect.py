@@ -30,9 +30,11 @@ CELLS = [''.join(c['source']) for c in json.loads((ROOT / 'notebooks/exploration
 
 def notebook(*numbers, **names):
     """Runs cells of the original notebook as they are and returns what they defined."""
+    # Plots and metrics are not compared here, so the tests do not need the notebook's extra packages.
+    unused = ('import segmentation_models_pytorch', 'import matplotlib', 'from sklearn')
     for n in (1, *numbers):
-        code = CELLS[n].replace('import segmentation_models_pytorch as smp', '')
-        exec(compile(code.replace('import matplotlib.pyplot as plt', ''), f'cell {n}', 'exec'), names)
+        code = '\n'.join(line for line in CELLS[n].split('\n') if not line.startswith(unused))
+        exec(compile(code, f'cell {n}', 'exec'), names)
     return names
 
 
