@@ -13,7 +13,7 @@ def read_image(path, flag=cv2.IMREAD_COLOR) -> np.ndarray:
     path = Path(path)
     image = cv2.imdecode(np.frombuffer(path.read_bytes(), np.uint8), flag)
     if image is None:
-        raise ValueError(f'{path} is not a readable image')
+        raise ValueError(f'{path} is not a readable image, or there is not enough memory to open it')
     return image
 
 
