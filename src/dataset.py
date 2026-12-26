@@ -20,10 +20,11 @@ def read_image(path, flag=cv2.IMREAD_COLOR) -> np.ndarray:
 def make_masks(root) -> int:
     """Draws a mask for every fractured image from the polygons that come with FracAtlas.
 
-    Healthy images need no file: FracAtlasDataset reads a missing mask as an empty one.
+    Healthy images need no file: FracAtlasDataset reads a missing mask as an empty one. So half a set of masks would
+    pass for fractures that are not there. The folder gets its name only when all of them are drawn.
     """
     root = Path(root)
-    out = root / 'masks'
+    out = root / 'masks.part'
     out.mkdir(exist_ok=True)
     polygons = json.loads((root / 'Annotations/VGG JSON/VGG_fracture_masks.json').read_text('utf-8'))
     for item in polygons.values():
@@ -36,6 +37,7 @@ def make_masks(root) -> int:
                 points = np.column_stack((shape['all_points_x'], shape['all_points_y'])).astype(np.int32)
                 cv2.fillPoly(mask, [points], 255)
         (out / Path(item['filename']).with_suffix('.png').name).write_bytes(cv2.imencode('.png', mask)[1].tobytes())
+    out.replace(root / 'masks')
     return len(polygons)
 
 

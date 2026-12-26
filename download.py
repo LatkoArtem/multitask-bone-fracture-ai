@@ -53,8 +53,8 @@ if __name__ == '__main__':
     a = a.parse_args()
     for name, (url, checksum) in MODELS.items():
         fetch(ROOT / 'notebooks' / name, url, checksum, DRIVE)
-    if a.data and not (ROOT / 'data/FracAtlas/dataset.csv').exists():
-        archive = ROOT / 'data/FracAtlas.zip'
+    archive = ROOT / 'data/FracAtlas.zip'  # deleted after unpacking: if it is still here, unpacking was interrupted
+    if a.data and (archive.exists() or not (ROOT / 'data/FracAtlas/dataset.csv').exists()):
         fetch(archive, *FRACATLAS, FIGSHARE)
         print('Unpacking')
         with zipfile.ZipFile(archive) as z:

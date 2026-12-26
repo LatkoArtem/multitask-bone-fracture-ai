@@ -161,8 +161,10 @@ def test_loss_is_the_same_as_in_the_notebook():
     assert torch.equal(train_classifier.MultiTaskLoss()(*args), notebook(7)['MultiTaskLoss']()(*args))
 
 
-def test_damaged_image_is_an_error(atlas):
-    (atlas / 'images/Fractured/IMG0000000.jpg').write_bytes(b'not a picture')
+def test_half_a_set_of_masks_is_not_used(atlas):
+    image = atlas / 'images/Fractured/IMG0000005.jpg'
+    good = image.read_bytes()
+    image.write_bytes(b'not a picture')
     with pytest.raises(ValueError, match='not a readable image'):
         make_masks(atlas)
 
@@ -184,6 +186,9 @@ def test_split_keeps_copies_on_one_side(atlas, tmp_path, capsys):
     assert 'IMG0000000.jpg' not in parts['train'] and 'IMG0000004.jpg' in parts['valid']
     assert [len(parts[p]) for p in make_splits.PARTS] == [7, 4, 4]
     assert 'valid and train: 1 of 2' in capsys.readouterr().out
+    assert not (atlas / 'masks').exists()  # evaluate.py draws them again when there is no such folder
+    image.write_bytes(good)
+    assert make_masks(atlas) == len(list((atlas / 'masks').iterdir())) == 8
 
 
 def test_saved_split():
