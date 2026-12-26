@@ -55,12 +55,13 @@ def main(a):
             total += loss.item()
         model.eval()
         p, broken, _, _ = classify(model, valid, device)
+        seconds = round(time.time() - start)
         rows.append({'seed': a.seed, 'epoch': epoch, 'train_loss': round(total / len(loader), 4), 'valid_auc': round(auc(p[broken], p[~broken]), 4),
-                     'valid_found': round(float((p[broken] > 0.5).mean()), 4), 'valid_false_alarms': round(float((p[~broken] > 0.5).mean()), 4)})
+                     'valid_found': round(float((p[broken] > 0.5).mean()), 4), 'valid_false_alarms': round(float((p[~broken] > 0.5).mean()), 4), 'seconds': seconds})
         best = rows[-1]['valid_auc'] == max(r['valid_auc'] for r in rows)
         if best:
             torch.save(model.state_dict(), a.out)
-        print(*(f'{k} {v}' for k, v in rows[-1].items()), f'{time.time() - start:.0f} s', '(kept)' if best else '', flush=True)
+        print(*(f'{k} {v}' for k, v in rows[-1].items()), '(kept)' if best else '', flush=True)
 
     if a.log:
         new = not a.log.exists()
