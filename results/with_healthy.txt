@@ -49,3 +49,20 @@ The same 61 images and 281 healthy ones
   for comparison, right answers of "broken" every time: 17.8%, of "healthy" every time: 82.2%
 
 
+# Seed 0 once more, in a fresh clone. A graphics card does not repeat a training exactly, even with the same seed.
+$ python train_classifier.py
+3175 images to train, 458 to validate, seed 0, cuda
+seed 0 epoch 1 train_loss 1.0852 valid_auc 0.8285 valid_found 0.378 valid_false_alarms 0.0665 459 s (kept)
+seed 0 epoch 2 train_loss 0.7758 valid_auc 0.8327 valid_found 0.3415 valid_false_alarms 0.0665 525 s (kept)
+seed 0 epoch 3 train_loss 0.7376 valid_auc 0.8447 valid_found 0.3415 valid_false_alarms 0.008 486 s (kept)
+seed 0 epoch 4 train_loss 0.6563 valid_auc 0.8515 valid_found 0.5488 valid_false_alarms 0.0771 364 s (kept)
+seed 0 epoch 5 train_loss 0.6597 valid_auc 0.8667 valid_found 0.4634 valid_false_alarms 0.0452 294 s (kept)
+$ python evaluate.py --classifier notebooks/classifier_with_healthy.pth
+The same 61 images and 281 healthy ones
+  fractures found:               28 of 61 (45.9%)
+  healthy images called broken:  13 of 281 (4.6%)
+  right answers:                 296 of 342 (86.5%)
+  AUC:                           0.798
+  bone type, macro F1:           0.943, on fractured images only 0.850
+  lowest probability of a fracture among healthy images: 0.0006
+  for comparison, right answers of "broken" every time: 17.8%, of "healthy" every time: 82.2%

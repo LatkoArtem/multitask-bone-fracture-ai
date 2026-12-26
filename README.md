@@ -12,9 +12,9 @@ The coursework reported 100% accuracy. That number turned out to say nothing. Th
 > [!WARNING]
 > Not a medical device. Do not use it to decide anything about a real injury.
 
-| **281 of 281** | **0.82** | **0.50** |
+| **281 of 281** | **0.81** | **0.50** |
 |---|---|---|
-| healthy test images that the coursework model calls broken | AUC of the same model trained again with healthy images, mean of three runs: 0.5 is guessing, 1 is perfect | Dice of the outline on 61 broken bones: 0 is a miss, 1 is the same outline as drawn by hand |
+| healthy test images that the coursework model calls broken | AUC of the same model trained again with healthy images, mean of four runs: 0.5 is guessing, 1 is perfect | Dice of the outline on 61 broken bones: 0 is a miss, 1 is the same outline as drawn by hand |
 
 AUC is how often a broken bone gets a higher probability than a healthy one. Dice is how much two outlines overlap. The numbers are from [results/coursework.txt](results/coursework.txt) and [results/with_healthy.txt](results/with_healthy.txt).
 
@@ -54,10 +54,11 @@ I added healthy images to the test, then trained the classifier again the same w
 | Trained again, seed 0 | 20 | 4 | 0.80 |
 | Trained again, seed 1 | 29 | 21 | 0.83 |
 | Trained again, seed 2 | 34 | 37 | 0.82 |
+| Trained again, seed 0 once more | 28 | 13 | 0.80 |
 
-A seed is the number that random choices start from, so the last three rows show how much luck there is in one training. The new classifier does tell broken from healthy, but not well: at the 50% limit it finds from a third to a little over half of the fractures. Its share of right answers looks better, 81 to 87%, but saying "healthy" every time gives 82%, because most images are healthy.
+A seed is the number that random choices start from. A graphics card adds small differences of its own, so even the same seed does not repeat exactly. The last four rows show how much luck there is in one training. The new classifier does tell broken from healthy, but not well: at the 50% limit it finds from a third to a little over half of the fractures. Its share of right answers looks better, 81 to 87%, but saying "healthy" every time gives 82%, because most images are healthy.
 
-The network, the loss, the image changes during training and the five epochs are those of the coursework. Two things differ: the images, and that the epoch with the best AUC on the validation images is kept instead of the last one. All epochs are in [results/classifier_epochs.csv](results/classifier_epochs.csv).
+The network, the loss, the image changes during training and the five epochs are those of the coursework. Two things differ: the images, and that the epoch with the best AUC on the validation images is kept instead of the last one. The epochs of the first three trainings are in [results/classifier_epochs.csv](results/classifier_epochs.csv), those of the fourth in [results/with_healthy.txt](results/with_healthy.txt).
 
 Three more corrections to the coursework:
 
@@ -92,7 +93,7 @@ python evaluate.py --classifier notebooks/classifier_with_healthy.pth
 python app.py --classifier notebooks/classifier_with_healthy.pth
 ```
 
-`--data` adds FracAtlas, 338 MB. Training took 11 minutes on a laptop with an RTX 3050. On Windows `pip` installs PyTorch for the processor only. For an NVIDIA card run this before the line with `requirements.txt`:
+`--data` adds FracAtlas, 338 MB. Training took 11 minutes on a laptop with an RTX 3050, and 35 when the laptop was busy with other work. On Windows `pip` installs PyTorch for the processor only. For an NVIDIA card run this before the line with `requirements.txt`:
 
 ```bash
 pip install --no-cache-dir torch==2.14.1 torchvision==0.29.1 --index-url https://download.pytorch.org/whl/cu126
