@@ -251,7 +251,7 @@ def test_warning_fits_the_model(pipeline):
     assert 'calls every image broken' not in app.warning_html(trained, 'other.pth')
 
 
-def test_app_answers_in_demo_mode(pipeline, answers):
+def test_app_answers_in_demo_mode(pipeline, answers, tmp_path):
     from gradio_client import Client, handle_file
     demo = app.build(pipeline)
     demo.launch(prevent_thread_lock=True, quiet=True, _frontend=False)  # without its own three-second check of the page
@@ -263,6 +263,13 @@ def test_app_answers_in_demo_mode(pipeline, answers):
         assert 'The model says: fracture' in html and '90%' in html and Path(picture).exists()
         answers(0.1)
         assert 'The model says: no fracture' in ask('drawn-whole')[1]
+        # A 16-bit PNG has to arrive as it is: Gradio's own conversion turns it white. Odd file names have to work too.
+        ramp = np.linspace(0, 40000, 64 * 64).reshape(64, 64)
+        Image.fromarray(ramp.astype(np.uint16)).save(tmp_path / 'знімок & рука.png')
+        Image.fromarray((ramp / 40000 * 255).astype(np.uint8)).save(tmp_path / 'x ray.webp')
+        for name in ('знімок & рука.png', 'x ray.webp'):
+            picture = client.predict(handle_file(tmp_path / name), api_name='/analyze')[0]
+            assert 100 < np.asarray(Image.open(picture)).mean() < 155
         assert 'Choose an image first' in client.predict(None, api_name='/analyze')[1]
     finally:
         demo.close()
