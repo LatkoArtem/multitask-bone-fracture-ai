@@ -21,7 +21,8 @@ import evaluate
 import make_splits
 import train_classifier
 from draw_examples import draw_bone
-from src import CascadePipeline, FracAtlasDataset, FractureSegmenter, MultiTaskClassifier, get_valid_transforms
+from src import (CascadePipeline, FracAtlasDataset, FractureSegmenter, MultiTaskClassifier, get_segmenter_valid_transforms,
+                 get_valid_transforms)
 from src.dataset import make_masks
 
 CPU = torch.device('cpu')
@@ -106,6 +107,15 @@ def test_threshold_is_a_strict_limit(pipeline, answers):
     assert pipeline.predict(draw_bone(False), threshold=0.4)['is_fractured'] and len(calls) == 1
 
 
+def test_pixel_is_marked_above_a_half(pipeline, answers, monkeypatch):
+    answers(0.9)
+    p = torch.full((1, 1, 512, 512), 0.4)
+    p[..., :256] = 0.6
+    monkeypatch.setattr(pipeline.segmenter, 'forward', lambda x: torch.logit(p))
+    mask = pipeline.predict(draw_bone(True))['mask']
+    assert mask[:, :320].all() and not mask[:, 320:].any()
+
+
 @pytest.mark.parametrize('bones, expected', [
     ((0.1, 0.9, 0.1, 0.1, 0.1), 'Leg'),
     ((0.8, 0.9, 0.1, 0.1, 0.2), 'Mixed (Hand, Leg)'),
@@ -156,6 +166,15 @@ def test_dataset_is_the_same_as_in_the_notebook(atlas):
         assert a[2].item() == 1 and a[3].sum() > 0
 
 
+def test_images_are_prepared_as_in_the_notebook(pipeline):
+    names = notebook()
+    exec(CELLS[14].split('# 1. ')[1].split('\n', 1)[1].split('# 2. ')[0], names)
+    image = draw_bone(True)
+    for ours, theirs in ((pipeline._t_cls, 'test_transform_cls'), (get_valid_transforms(), 'test_transform_cls'),
+                         (pipeline._t_seg, 'test_transform_seg'), (get_segmenter_valid_transforms(), 'test_transform_seg')):
+        assert torch.equal(ours(image=image)['image'], names[theirs](image=image)['image'])
+
+
 def test_loss_is_the_same_as_in_the_notebook():
     args = torch.randn(4, 5), torch.ones(4, 5), torch.randn(4, 1), torch.zeros(4, 1)
     assert torch.equal(train_classifier.MultiTaskLoss()(*args), notebook(7)['MultiTaskLoss']()(*args))
@@ -167,6 +186,9 @@ def test_half_a_set_of_masks_is_not_used(atlas):
     image.write_bytes(b'not a picture')
     with pytest.raises(ValueError, match='not a readable image'):
         make_masks(atlas)
+    assert not (atlas / 'masks').exists()  # evaluate.py draws them again when there is no such folder
+    image.write_bytes(good)
+    assert make_masks(atlas) == len(list((atlas / 'masks').iterdir())) == 8
 
 
 # ── splits ────────────────────────────────────────────────────────────────
@@ -191,9 +213,6 @@ def test_split_keeps_copies_on_one_side(atlas, tmp_path, capsys):
     assert 'IMG0000000.jpg' not in parts['train'] and 'IMG0000004.jpg' in parts['valid']
     assert [len(parts[p]) for p in make_splits.PARTS] == [7, 4, 4]
     assert 'valid and train: 1 of 2' in capsys.readouterr().out
-    assert not (atlas / 'masks').exists()  # evaluate.py draws them again when there is no such folder
-    image.write_bytes(good)
-    assert make_masks(atlas) == len(list((atlas / 'masks').iterdir())) == 8
 
 
 def test_saved_split():
@@ -225,7 +244,7 @@ def test_always_yes_is_shown_for_what_it_is():
 def test_training_and_evaluation_run(atlas, tmp_path, monkeypatch, capsys):
     make_splits.main(atlas, tmp_path / 'splits')
     (tmp_path / 'configs').mkdir()
-    (tmp_path / 'configs/config.yaml').write_text('classifier: {batch_size: 4, learning_rate: 0.001, num_epochs: 2}')
+    (tmp_path / 'configs/config.yaml').write_text('classifier: {batch_size: 4, learning_rate: 0.001, num_epochs: 3}')
     for module in (evaluate, train_classifier):
         monkeypatch.setattr(module, 'ROOT', tmp_path)
     start = []
@@ -235,10 +254,18 @@ def test_training_and_evaluation_run(atlas, tmp_path, monkeypatch, capsys):
         start.append(model.fracture_head.weight.detach().clone())
         return model
     monkeypatch.setattr(train_classifier, 'MultiTaskClassifier', untrained)
+    # The second epoch is made the best one on the validation part: AUC 0.5, 1 and 0.
+    answers, after = iter(([0.5, 0.5], [0.9, 0.1], [0.1, 0.9])), []
+
+    def chosen(model, *_):
+        after.append(model.fracture_head.weight.detach().clone())
+        return np.array(next(answers)), np.array([True, False]), None, None
+    monkeypatch.setattr(train_classifier, 'classify', chosen)
     train_classifier.main(Namespace(data=atlas, out=tmp_path / 'c.pth', log=tmp_path / 'log.csv', seed=0))
     log = pd.read_csv(tmp_path / 'log.csv')
-    assert log['epoch'].tolist() == [1, 2] and log['train_loss'].gt(0).all()
-    assert not torch.equal(torch.load(tmp_path / 'c.pth', map_location='cpu')['fracture_head.weight'], start[0])
+    assert log['epoch'].tolist() == [1, 2, 3] and log['valid_auc'].tolist() == [0.5, 1, 0] and log['train_loss'].gt(0).all()
+    kept = torch.load(tmp_path / 'c.pth', map_location='cpu')['fracture_head.weight']
+    assert [torch.equal(kept, x.cpu()) for x in (*start, *after)] == [False, False, True, False]
     torch.save(FractureSegmenter(pretrained=False).state_dict(), tmp_path / 's.pth')
     evaluate.main(Namespace(data=atlas, classifier=tmp_path / 'c.pth', segmenter=tmp_path / 's.pth'))
     out = capsys.readouterr().out
