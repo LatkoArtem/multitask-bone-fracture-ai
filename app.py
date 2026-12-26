@@ -106,8 +106,6 @@ def warning_html(pipeline: CascadePipeline, classifier_name: str) -> str:
 
 
 CSS = """
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-
 html, body, #root {
     background: #020617 !important;
     min-height: 100vh !important;
