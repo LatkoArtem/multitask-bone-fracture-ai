@@ -61,7 +61,7 @@ The network, the loss, the image changes during training and the five epochs are
 
 Three more corrections to the coursework:
 
-- **Copies.** 18 of the 82 validation images are in the training list too, saved under other names. The validation scores in the notebook are therefore too high. None of the 61 test images has such a copy, and [splits/](splits) has none on two sides. FracAtlas does not say which images show the same person, so that kind of leak cannot be ruled out. Source: [results/splits.txt](results/splits.txt).
+- **Copies.** 18 of the 82 validation images are in the training list too, saved under other names. So the validation scores in the notebook are probably too high. None of the 61 test images has such a copy, and [splits/](splits) has none on two sides. FracAtlas does not say which images show the same person, so that kind of leak cannot be ruled out. Source: [results/splits.txt](results/splits.txt).
 - **Outline.** The report gives Dice 0.4851 for the fifth and last version of the segmenter. The output saved in the notebook shows that the fourth one was tested, and it gives the same number again. The fifth, which the app uses, gets 0.5026. In 10 of 61 images it misses the fracture completely.
 - **Part of the body.** The F1 score of 0.9055 in the report was measured on the training images. On the test images it is 0.887. F1 is 1 when nothing is missed and nothing is named by mistake.
 
@@ -110,9 +110,9 @@ The tests need neither the models nor FracAtlas. They check that the segmenter r
 
 What was checked and how:
 
-- With the real models and the real dataset: every number and every command on this page.
+- With the real models and the real dataset: the commands under "Run it" and "Repeat the measurements", and the numbers in [results/](results).
 - With random weights and invented images: the tests.
-- Not checked: X-rays from anywhere but FracAtlas.
+- Not checked: X-rays from anywhere but FracAtlas, and the training of the segmenter. I did not run the notebooks again from start to end.
 
 ## What it does not do yet
 
