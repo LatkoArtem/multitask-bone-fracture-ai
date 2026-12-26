@@ -279,6 +279,8 @@ def test_app_answers_in_demo_mode(pipeline, answers, tmp_path):
         for name in ('знімок & рука.png', 'x ray.webp'):
             picture = client.predict(handle_file(tmp_path / name), api_name='/analyze')[0]
             assert 100 < np.asarray(Image.open(picture)).mean() < 155
+        picture, text = client.predict(api_name='/clear')
+        assert picture is None and app.HINT in text
         assert 'Choose an image first' in client.predict(None, api_name='/analyze')[1]
     finally:
         demo.close()

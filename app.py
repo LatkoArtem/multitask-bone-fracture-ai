@@ -21,6 +21,7 @@ from src.pipeline import CascadePipeline
 
 ROOT = Path(__file__).resolve().parent
 NOTEBOOKS = ROOT / 'notebooks'
+HINT = 'Choose an image and press Analyze'
 COURSEWORK_CLASSIFIER = 'multitask_classifier.pth'
 
 
@@ -240,8 +241,11 @@ def build(pipeline: CascadePipeline, classifier_name: str = '', segmenter_name: 
                 img_output = gr.Image(type='pil', label='Result', elem_id='result-img', height=400,
                                       buttons=['download', 'fullscreen'],  # no button that uploads the picture elsewhere
                                       alt_text='The X-ray with the suspected fracture marked in red')
-                html_output = gr.HTML(empty_html('Choose an image and press Analyze'))
-        btn.click(analyze, img_input, [img_output, html_output])
+                html_output = gr.HTML(empty_html(HINT))
+        run = btn.click(analyze, img_input, [img_output, html_output])
+        # The answer for the previous image must not stay beside a new one, even if it is still being worked out.
+        img_input.change(lambda: (None, empty_html(HINT)), None, [img_output, html_output],
+                         cancels=run, queue=False, api_name='clear')
     return demo
 
 
