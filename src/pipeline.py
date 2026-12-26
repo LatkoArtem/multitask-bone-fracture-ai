@@ -15,20 +15,17 @@ class CascadePipeline:
       Stage 2 — FractureSegmenter:   pixel-wise mask (only if prob > threshold)
     """
 
-    def __init__(self, classifier_path: str, segmenter_path: str, device=None):
+    def __init__(self, classifier_path: str = None, segmenter_path: str = None, device=None):
+        """Without paths the weights stay random: enough to show that the pipeline runs, useless as an answer."""
         self.device = device or torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+        self.trained = bool(classifier_path and segmenter_path)
 
-        self.classifier = MultiTaskClassifier(num_bone_classes=5).to(self.device)
-        self.classifier.load_state_dict(
-            torch.load(classifier_path, map_location=self.device, weights_only=True)
-        )
-        self.classifier.eval()
-
-        self.segmenter = FractureSegmenter(in_channels=3, out_channels=1).to(self.device)
-        self.segmenter.load_state_dict(
-            torch.load(segmenter_path, map_location=self.device, weights_only=True)
-        )
-        self.segmenter.eval()
+        self.classifier = MultiTaskClassifier(num_bone_classes=5, pretrained=False)
+        self.segmenter = FractureSegmenter(in_channels=3, out_channels=1, pretrained=False)
+        for model, path in ((self.classifier, classifier_path), (self.segmenter, segmenter_path)):
+            if path:
+                model.load_state_dict(torch.load(path, map_location='cpu', weights_only=True))
+            model.to(self.device).eval()
 
         self._t_cls = get_inference_cls_transform()
         self._t_seg = get_inference_seg_transform()
