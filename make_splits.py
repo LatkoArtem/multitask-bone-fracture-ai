@@ -16,13 +16,18 @@ import pandas as pd
 from src.dataset import read_image
 
 PARTS = ('train', 'valid', 'test')
-COPY = 10  # of 256 bits: pictures that differ in no more are the same picture saved twice
+# Pictures that differ in no more bits are the same picture saved twice: of 256 for the whole one, of 256 for its upper
+# half. The half finds copies with a damaged lower part. In FracAtlas those differ in 0 to 2 bits, and the closest two
+# different pictures in 4.
+COPY = 10, 2
 
 
 def fingerprint(path) -> np.ndarray:
-    """256 bits: is each of 16 x 16 places darker than its right neighbour. Survives saving as JPEG again."""
-    small = cv2.resize(read_image(path, cv2.IMREAD_GRAYSCALE), (17, 16), interpolation=cv2.INTER_AREA)
-    return (small[:, 1:] > small[:, :-1]).ravel()
+    """2 x 256 bits, for the whole picture and for its upper half: is each of 16 x 16 places darker than its right
+    neighbour. Survives saving as JPEG again."""
+    image = read_image(path, cv2.IMREAD_GRAYSCALE)
+    small = [cv2.resize(x, (17, 16), interpolation=cv2.INTER_AREA) for x in (image, image[:len(image) // 2])]
+    return np.array([(x[:, 1:] > x[:, :-1]).ravel() for x in small])
 
 
 def copies(prints: dict, names, among) -> list:
@@ -30,7 +35,7 @@ def copies(prints: dict, names, among) -> list:
     if not len(among):
         return []
     pool = np.array([prints[n] for n in among])
-    return [n for n in names if (pool != prints[n]).sum(1).min() <= COPY]
+    return [n for n in names if ((pool != prints[n]).sum(2) <= COPY).any()]
 
 
 def deal(healthy: list, sizes: dict, seed: int = 0) -> dict:

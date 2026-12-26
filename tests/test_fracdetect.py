@@ -172,10 +172,15 @@ def test_half_a_set_of_masks_is_not_used(atlas):
 # ── splits ────────────────────────────────────────────────────────────────
 def test_copy_is_found_after_saving_again(atlas, tmp_path):
     first, second = (atlas / f'images/Fractured/IMG000000{i}.jpg' for i in (0, 1))
-    again = tmp_path / 'again.jpg'
-    cv2.imwrite(str(again), cv2.imread(str(first), 0), [cv2.IMWRITE_JPEG_QUALITY, 60])
-    prints = {n: make_splits.fingerprint(p) for n, p in (('first', first), ('second', second), ('again', again))}
-    assert make_splits.copies(prints, ['first', 'second'], ['again']) == ['first']
+    again, damaged = tmp_path / 'again.jpg', tmp_path / 'damaged.jpg'
+    picture = cv2.imread(str(first), 0)
+    cv2.imwrite(str(again), picture, [cv2.IMWRITE_JPEG_QUALITY, 60])
+    picture[len(picture) * 5 // 8:] = 128  # a file that breaks off is shown with a grey lower part
+    cv2.imwrite(str(damaged), picture)
+    prints = {p.stem: make_splits.fingerprint(p) for p in (first, second, again, damaged)}
+    assert (prints[first.stem] != prints['damaged'])[0].sum() > make_splits.COPY[0]
+    for copy in ('again', 'damaged'):
+        assert make_splits.copies(prints, [first.stem, second.stem], [copy]) == [first.stem]
 
 
 def test_split_keeps_copies_on_one_side(atlas, tmp_path, capsys):
@@ -193,8 +198,8 @@ def test_split_keeps_copies_on_one_side(atlas, tmp_path, capsys):
 
 def test_saved_split():
     parts = {p: [r['image_id'] for r in csv.DictReader((ROOT / f'splits/{p}.csv').open())] for p in make_splits.PARTS}
-    assert {p: len(v) for p, v in parts.items()} == {'train': 3175, 'valid': 458, 'test': 342}
-    assert len({n for v in parts.values() for n in v}) == 3175 + 458 + 342
+    assert {p: len(v) for p, v in parts.items()} == {'train': 3171, 'valid': 458, 'test': 342}
+    assert len({n for v in parts.values() for n in v}) == 3171 + 458 + 342
 
 
 # ── measures ──────────────────────────────────────────────────────────────

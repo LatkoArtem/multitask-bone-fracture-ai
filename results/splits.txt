@@ -4,12 +4,12 @@ The split that comes with FracAtlas:
   test     61 fractured     0 healthy
 Files that cannot be opened: 59
 Fractured images that are in two parts at once:
-  valid and train: 18 of 82
+  valid and train: 22 of 82
   test and train: 0 of 61
   test and valid: 0 of 61
-Copies removed from train: 46
+Copies removed from train: 50
 Copies removed from valid: 3
 The split with healthy images:
-  train   556 fractured  2619 healthy
+  train   552 fractured  2619 healthy
   valid    82 fractured   376 healthy
   test     61 fractured   281 healthy
