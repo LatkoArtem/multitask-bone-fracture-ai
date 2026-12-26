@@ -16,8 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import app
+import download
 import evaluate
-import get_weights
 import make_splits
 import train_classifier
 from draw_examples import draw_bone
@@ -272,9 +272,9 @@ def test_app_answers_in_demo_mode(pipeline, answers):
 def test_download_checks_the_file(tmp_path):
     source = tmp_path / 'source'
     source.write_bytes(b'weights')
-    good = get_weights.sha256(source)
-    get_weights.fetch('a.pth', source.as_uri(), good, tmp_path)
-    assert (tmp_path / 'a.pth').read_bytes() == b'weights'
-    with pytest.raises(SystemExit, match='by hand'):
-        get_weights.fetch('b.pth', source.as_uri(), '0' * 64, tmp_path)
-    assert sorted(p.name for p in tmp_path.iterdir()) == ['a.pth', 'source']
+    good = download.sha256(source)
+    download.fetch(tmp_path / 'new/a.pth', source.as_uri(), good, 'the page')
+    assert (tmp_path / 'new/a.pth').read_bytes() == b'weights'
+    with pytest.raises(SystemExit, match='by hand from the page'):
+        download.fetch(tmp_path / 'new/b.pth', source.as_uri(), '0' * 64, 'the page')
+    assert [p.name for p in (tmp_path / 'new').iterdir()] == ['a.pth']

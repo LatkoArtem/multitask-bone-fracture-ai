@@ -1,8 +1,8 @@
 """Splits all of FracAtlas, healthy images included, into splits/train.csv, valid.csv and test.csv.
 
-The split that comes with FracAtlas ("Fracture Split") lists only fractured images. It was made for finding
-the place of a fracture, not for telling a broken bone from a healthy one. Here the fractured images stay
-where they were and the healthy ones are dealt out in the same proportion.
+The split that comes with FracAtlas ("Fracture Split") lists only fractured images. That is enough to learn where
+a fracture is, but not to tell a broken bone from a healthy one. Here the fractured images stay where they were
+and the healthy ones are dealt out in the same proportion.
 
     python make_splits.py --data data/FracAtlas
 """

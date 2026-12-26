@@ -247,7 +247,7 @@ def build(pipeline: CascadePipeline, classifier_name: str = '', segmenter_name: 
 
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument('--classifier', type=Path, help='default: the coursework one from get_weights.py')
+    a.add_argument('--classifier', type=Path, help='default: the coursework one from download.py')
     a.add_argument('--segmenter', type=Path, help='default: the newest one in notebooks/')
     args = a.parse_args()
     for path in (args.classifier, args.segmenter):
@@ -258,7 +258,7 @@ def main():
     if classifier.exists() and segmenter:
         demo = build(CascadePipeline(classifier, segmenter), classifier.name, segmenter.name)
     else:
-        print('No trained models in notebooks/, starting a demo with random answers. To get them: python get_weights.py')
+        print('No trained models in notebooks/, starting a demo with random answers. To get them: python download.py')
         torch.manual_seed(0)
         demo = build(CascadePipeline())
     demo.launch(css=CSS)
