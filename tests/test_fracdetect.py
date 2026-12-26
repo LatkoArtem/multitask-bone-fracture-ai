@@ -216,10 +216,17 @@ def test_training_and_evaluation_run(atlas, tmp_path, monkeypatch, capsys):
     (tmp_path / 'configs/config.yaml').write_text('classifier: {batch_size: 4, learning_rate: 0.001, num_epochs: 2}')
     for module in (evaluate, train_classifier):
         monkeypatch.setattr(module, 'ROOT', tmp_path)
-    monkeypatch.setattr(train_classifier, 'MultiTaskClassifier', lambda: MultiTaskClassifier(pretrained=False))
+    start = []
+
+    def untrained():
+        model = MultiTaskClassifier(pretrained=False)
+        start.append(model.fracture_head.weight.detach().clone())
+        return model
+    monkeypatch.setattr(train_classifier, 'MultiTaskClassifier', untrained)
     train_classifier.main(Namespace(data=atlas, out=tmp_path / 'c.pth', log=tmp_path / 'log.csv', seed=0))
     log = pd.read_csv(tmp_path / 'log.csv')
     assert log['epoch'].tolist() == [1, 2] and log['train_loss'].gt(0).all()
+    assert not torch.equal(torch.load(tmp_path / 'c.pth', map_location='cpu')['fracture_head.weight'], start[0])
     torch.save(FractureSegmenter(pretrained=False).state_dict(), tmp_path / 's.pth')
     evaluate.main(Namespace(data=atlas, classifier=tmp_path / 'c.pth', segmenter=tmp_path / 's.pth'))
     out = capsys.readouterr().out
