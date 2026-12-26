@@ -95,7 +95,7 @@ python app.py --classifier notebooks/classifier_with_healthy.pth
 `--data` adds FracAtlas, 338 MB. Training took 11 minutes on a laptop with an RTX 3050. On Windows `pip` installs PyTorch for the processor only. For an NVIDIA card run this before the line with `requirements.txt`:
 
 ```bash
-pip install torch==2.14.1 torchvision==0.29.1 --index-url https://download.pytorch.org/whl/cu126
+pip install --no-cache-dir torch==2.14.1 torchvision==0.29.1 --index-url https://download.pytorch.org/whl/cu126
 ```
 
 The segmenter is trained only in [the coursework notebook](notebooks/exploration_main.ipynb), 200 epochs in four runs. The notebook also needs `pip install notebook matplotlib scikit-learn tqdm`.
