@@ -1,0 +1,26 @@
+$ python evaluate.py
+Classifier: multitask_classifier.pth, segmenter: fracture_segmenter_v5_best.pth, cuda
+
+Only the 61 fractured test images, as in the coursework
+  accuracy 1.0000. The answer "broken" for every image also gives 1.0000.
+
+The same 61 images and 281 healthy ones
+  fractures found:               61 of 61 (100.0%)
+  healthy images called broken:  281 of 281 (100.0%)
+  right answers:                 61 of 342 (17.8%)
+  AUC:                           0.432
+  bone type, macro F1:           0.880, on fractured images only 0.887
+  lowest probability of a fracture among healthy images: 0.9977
+  for comparison, right answers of "broken" every time: 17.8%, of "healthy" every time: 82.2%
+
+Outline of the fracture, 61 fractured test images
+  Dice 0.5026, IoU 0.3852, averaged over batches of four as in the coursework
+  Dice 0.4906, IoU 0.3748, averaged over images
+  images where the outline misses the fracture completely: 10
+
+# The fourth segmenter, from the same Google Drive folder
+$ python evaluate.py --segmenter notebooks/fracture_segmenter_v4_best.pth
+Outline of the fracture, 61 fractured test images
+  Dice 0.4852, IoU 0.3687, averaged over batches of four as in the coursework
+  Dice 0.4763, IoU 0.3623, averaged over images
+  images where the outline misses the fracture completely: 12

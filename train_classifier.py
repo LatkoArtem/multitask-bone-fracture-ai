@@ -69,7 +69,7 @@ def main(a):
             if new:
                 w.writeheader()
             w.writerows(rows)
-    print(f'Saved {a.out}')
+    print(f'Saved {a.out.name}')
 
 
 if __name__ == '__main__':
