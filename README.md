@@ -29,7 +29,7 @@ The app with the coursework models. The bone is a drawing made by [draw_examples
 ```mermaid
 flowchart LR
   A["X-ray"]:::warm --> B["Classifier<br/>ResNet50"]:::soft --> C["Segmenter<br/>U-Net, only above 50%"]:::soft --> D["Outline"]:::cool
-  D ~~~ E[" "]:::gap ~~~ F[" "]:::gap
+  D ~~~ E[" "]:::gap ~~~ F[" "]:::gap ~~~ G[" "]:::gap ~~~ H[" "]:::gap
   classDef warm fill:#0C0F18,stroke:#FF4A1C,color:#F4F6FF
   classDef soft fill:#0C0F18,stroke:#FFB35C,color:#F4F6FF
   classDef cool fill:#0C0F18,stroke:#2F6BFF,color:#F4F6FF
