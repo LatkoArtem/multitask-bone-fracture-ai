@@ -203,6 +203,10 @@ def test_copy_is_found_after_saving_again(atlas, tmp_path):
     assert (prints[first.stem] != prints['damaged'])[0].sum() > make_splits.COPY[0]
     for copy in ('again', 'damaged'):
         assert make_splits.copies(prints, [first.stem, second.stem], [copy]) == [first.stem]
+    prints['near'] = prints[first.stem].copy()
+    prints['near'][0, :11] ^= True  # one bit more than the limits allow
+    prints['near'][1, :3] ^= True
+    assert make_splits.copies(prints, [first.stem], ['near']) == []
 
 
 def test_split_keeps_copies_on_one_side(atlas, tmp_path, capsys):
