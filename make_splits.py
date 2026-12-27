@@ -17,8 +17,8 @@ from src.dataset import read_image
 
 PARTS = ('train', 'valid', 'test')
 # Pictures that differ in no more bits are the same picture saved twice: of 256 for the whole one, of 256 for its upper
-# half. The half finds copies with a damaged lower part. In FracAtlas those differ in 0 to 2 bits, and the closest two
-# different pictures in 4.
+# half. The half finds copies whose lower part is too damaged for the first limit. In FracAtlas the upper halves of
+# those differ in 0 to 2 bits, and of the closest two different pictures in 4.
 COPY = 10, 2
 
 
