@@ -1,447 +1,130 @@
-# Курсова робота з дисципліни «Штучний інтелект»
+<p>
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/header.webp">
+  <img src="assets/header-motion.webp" alt="FracDetect AI: a bone in rows of blue light with an orange break in the middle, drawn with the project's own code" width="100%">
+</picture>
+</p>
 
-## Виконав студент групи КМ-32 Латко Артем
+Looks at a bone X-ray, says whether the bone is broken, names the part of the body and outlines the break. It is my university coursework in artificial intelligence, made in 2026 with PyTorch and a web page in Gradio.
 
-## Тема: Розробка інтелектуальної системи мультизадачної класифікації та семантичної сегментації переломів кісток на рентгенограмах
+The coursework reported 100% accuracy. That number turned out to say nothing. This page shows why, and what the models can really do.
 
----
+> [!WARNING]
+> Not a medical device. Do not use it to decide anything about a real injury.
 
-# Змістовий модуль 1. Аналіз та постановка задачі
+| **281 of 281** | **0.84** | **0.49** |
+|---|---|---|
+| healthy test images that the coursework model calls broken | AUC of the same model trained again with healthy images, mean of four runs: 0.5 is guessing, 1 is perfect | Dice of the outline, mean over 61 broken bones: 0 is a miss, 1 is the same outline as drawn by hand |
 
-## 1.1. Вибір та обґрунтування теми курсової роботи
+AUC is how often a broken bone gets a higher probability than a healthy one. Dice is how much two outlines overlap. The numbers are from [results/coursework.txt](results/coursework.txt) and [results/with_healthy.txt](results/with_healthy.txt).
 
-**Тема:** Розробка інтелектуальної системи мультизадачної класифікації та семантичної сегментації переломів кісток на рентгенограмах.
+<img src="assets/screens/drawn-fracture.webp" alt="The app with a drawn bone on the left. On the right the same bone with the break marked in red, below it the answer: fracture 100%, bone: leg 92%. A yellow strip above says that this is not a medical device and that the first model calls every image broken" width="100%">
 
-**Обґрунтування вибору теми:**
+The app with the coursework models. The bone is a drawing made by [draw_examples.py](draw_examples.py), so no patient is shown. The outline is where the break was drawn. The 100% means nothing here: the unbroken bone gets it too.
 
-Аналіз медичних зображень є ресурсомістким завданням для лікарів-рентгенологів. Втома та людський фактор призводять до діагностичних помилок, зокрема пропуску непомітних тріщин, що може мати критичні наслідки для здоров'я пацієнта.
+<img src="assets/divider.webp" alt="" width="100%">
 
-Запропонований підхід базується на **двохетапному каскадному конвеєрі штучного інтелекту**, який:
+## How it works
 
-1. **Етап скринінгу (класифікація):** мультизадачна модель одночасно визначає тип кістки та наявність перелому, відфільтровуючи здорові знімки.
-2. **Етап деталізації (сегментація):** для підозрілих знімків точно локалізується область перелому шляхом генерації попіксельної маски.
-
-Такий каскадний підхід має низку переваг:
-
-- **Оптимізація обчислювальних ресурсів** — сегментаційна модель (більш ресурсомістка) запускається лише за потреби;
-- **Підвищення інтерпретованості (Explainable AI)** — лікар бачить не лише ймовірність, а й підсвічену ділянку перелому на знімку;
-- **Зниження кількості хибнонегативних результатів** — спільне навчання на кількох задачах покращує узагальнювальну здатність моделі.
-
----
-
-## 1.2. Детальне формулювання прикладної задачі
-
-### Мета
-
-Створити інтелектуальну систему, здатну приймати рентгенівський знімок, паралельно визначати тип сфотографованої кістки та наявність перелому, і, у разі позитивного результату, генерувати просторову маску перелому.
-
-### Простір станів ($S$)
-
-Множина всіх можливих вхідних рентгенівських зображень, що формально описується як:
-
-$$S = \{x \mid x \in \mathbb{R}^{C \times H \times W}\}$$
-
-де:
-
-- $C$ — кількість каналів зображення (1 для градацій сірого, 3 для RGB);
-- $H, W$ — висота та ширина зображення у пікселях.
-
-До простору станів також належать:
-
-- Приховані стани — ознаки (feature maps), виділені згортковою нейромережею на проміжних шарах;
-- Стани моделі — поточні ваги $\theta$ моделей під час навчання.
-
-### Простір дій ($A$)
-
-Система виконує наступну послідовність дій:
-
-| #   | Дія                          | Формальний опис                                                                          |
-| --- | ---------------------------- | ---------------------------------------------------------------------------------------- |
-| 1   | Присвоєння мітки типу кістки | $a_1: x \mapsto \hat{y}_{bone} \in \{1, 2, \ldots, K\}$, де $K$ — кількість типів кісток |
-| 2   | Оцінка ймовірності перелому  | $a_2: x \mapsto \hat{p} \in [0, 1]$                                                      |
-| 3   | Активація модуля сегментації | $a_3: \text{activate if } \hat{p} > \tau$, де $\tau$ — порогове значення                 |
-| 4   | Генерація попіксельної маски | $a_4: x \mapsto \hat{M} \in \{0, 1\}^{H \times W}$                                       |
-
-### Метрики успішності
-
-**Для класифікації:**
-
-- **Sensitivity (Recall)** — максимізація виявлення справжніх переломів:
-
-$$\text{Recall} = \frac{TP}{TP + FN}$$
-
-- **Specificity** — правильне визначення нормальних знімків:
-
-$$\text{Specificity} = \frac{TN}{TN + FP}$$
-
-- **F1-score** — гармонічне середнє Precision та Recall:
-
-$$F_1 = 2 \cdot \frac{\text{Precision} \cdot \text{Recall}}{\text{Precision} + \text{Recall}}$$
-
-**Для сегментації:**
-
-- **Коефіцієнт подібності Дайса (Dice Similarity Coefficient, DSC):**
-
-$$\text{DSC} = \frac{2 |P \cap G|}{|P| + |G|}$$
-
-де $P$ — передбачена маска, $G$ — ground truth маска.
-
-- **Intersection over Union (IoU / Jaccard Index):**
-
-$$\text{IoU} = \frac{|P \cap G|}{|P \cup G|}$$
-
----
-
-## 1.3. Формалізація задачі (PEAS-опис системи)
-
-Для формалізації задачі використаємо PEAS-фреймворк, що описує ключові характеристики інтелектуальної системи у медичному середовищі.
-
-### PEAS-таблиця
-
-| Компонент                                     | Опис                                                                                                                                                                                                                                                                                                                                                                 |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **P** (Performance measure — Міра успішності) | Точність постановки діагнозу (високий Recall ≥ 0.95); точність локалізації травми ($\text{IoU} \geq 0.7$); швидкість обробки одного знімка (інференс < 1 с); **мінімізація хибнонегативних результатів** (False Negatives) — найкритичніший показник у медичній діагностиці                                                                                          |
-| **E** (Environment — Середовище)              | **Епізодичне** (кожен знімок обробляється незалежно), **повністю спостережуване** (система отримує весь знімок), **статичне** (знімок не змінюється під час обробки), **стохастичне** (різна якість знімків, шуми, артефакти), **дискретне** (кінцевий набір класів). Фізично — медична інформаційна система або датасет FracAtlas. Кількість систем — одна система. |
-| **A** (Actuators — Механізми дії)             | Модуль генерації діагностичного звіту; візуалізатор (накладання маски перелому поверх оригінального рентгену); система сповіщення лікаря                                                                                                                                                                                                                             |
-| **S** (Sensors — Сенсори)                     | Модуль прийому вхідних цифрових медичних зображень (у форматах JPG, PNG або DICOM)                                                                                                                                                                                                                                                                                   |
-
-### Функція корисності системи
-
-Система максимізує функцію корисності $U$, що формалізується як зважена сума метрик якості:
-
-$$U(\theta) = \alpha \cdot \text{Recall}_{fracture} + \beta \cdot \text{F1}_{bone} + \gamma \cdot \text{DSC}_{seg} - \delta \cdot T_{inference}$$
-
-де:
-
-- $\alpha, \beta, \gamma, \delta$ — вагові коефіцієнти ($\alpha > \beta > \gamma > \delta$, оскільки пріоритетом є мінімізація пропуску переломів);
-- $T_{inference}$ — час інференсу (штраф за повільну обробку);
-- $\theta$ — параметри моделі.
-
----
-
-# Змістовий модуль 2. Дослідження та проєктування
-
-## 2.1. Аналітичний огляд існуючих підходів
-
-### 2.1.1. Класичні CNN для медичної класифікації
-
-Архітектури глибоких згорткових нейронних мереж, такі як **ResNet** [1], **DenseNet** [2] та **ConvNeXt** [3], є стандартним інструментом для класифікації патологій на рентгенівських знімках. Ключова ідея ResNet — залишкові з'єднання (residual / skip connections), які вирішують проблему зникаючих градієнтів і дозволяють ефективно навчати дуже глибокі мережі (50–152 шари).
-
-**Основний принцип ResNet** полягає у навчанні залишкової функції:
-
-$$\mathcal{F}(x) = \mathcal{H}(x) - x \quad \Rightarrow \quad \mathcal{H}(x) = \mathcal{F}(x) + x$$
-
-де $x$ — вхід блоку, $\mathcal{H}(x)$ — бажане перетворення.
-
-**Недоліки однозадачного підходу:**
-
-- Ігнорується додатковий контекст (наприклад, тип кістки може допомогти розрізнити перелом);
-- Навчається лише на одному сигналі, що підвищує ризик перенавчання;
-- Не забезпечує просторову локалізацію патології.
-
-> **[1]** He K., Zhang X., Ren S., Sun J. _Deep Residual Learning for Image Recognition._ CVPR, 2016. DOI: 10.1109/CVPR.2016.90
->
-> **[2]** Huang G., Liu Z., Van Der Maaten L., Weinberger K. Q. _Densely Connected Convolutional Networks._ CVPR, 2017. DOI: 10.1109/CVPR.2017.243
->
-> **[3]** Liu Z., Mao H., Wu C.-Y. et al. _A ConvNet for the 2020s._ CVPR, 2022. arXiv:2201.03545
-
----
-
-### 2.1.2. Мультизадачне навчання (Multi-task Learning)
-
-**Multi-task Learning (MTL)** — це парадигма навчання, де модель одночасно вирішує кілька пов'язаних задач, використовуючи спільний екстрактор ознак (shared backbone) з кількома задачоспецифічними розгалуженнями (task-specific heads) [4].
-
-**Переваги MTL у контексті медичної діагностики:**
-
-1. **Регуляризація** — спільне вивчення кількох задач запобігає перенавчанню на одній із них;
-2. **Ефективність представлення** — backbone навчається виділяти більш універсальні ознаки;
-3. **Взаємна допомога задач** — знання типу кістки допомагає моделі краще розрізняти нормальний стан від перелому.
-
-Загальна функція втрат MTL формулюється як:
-
-$$\mathcal{L}_{total} = \sum_{t=1}^{T} \lambda_t \cdot \mathcal{L}_t$$
-
-де $T$ — кількість задач, $\lambda_t$ — ваговий коефіцієнт $t$-ї задачі, $\mathcal{L}_t$ — функція втрат окремої задачі.
-
-Для нашого випадку:
-
-$$\mathcal{L}_{MTL} = \lambda_1 \cdot \mathcal{L}_{bone} + \lambda_2 \cdot \mathcal{L}_{fracture}$$
-
-де:
-
-- $\mathcal{L}_{bone}$ — Categorical Cross-Entropy для класифікації типу кістки:
-
-$$\mathcal{L}_{bone} = -\sum_{k=1}^{K} y_k \log(\hat{y}_k)$$
-
-- $\mathcal{L}_{fracture}$ — Binary Cross-Entropy для бінарної класифікації:
-
-$$\mathcal{L}_{fracture} = -[y \log(\hat{p}) + (1 - y) \log(1 - \hat{p})]$$
-
-> **[4]** Caruana R. _Multitask Learning._ Machine Learning, 28(1), 41–75, 1997. DOI: 10.1023/A:1007379606734
-
----
-
-### 2.1.3. Архітектура U-Net для медичної сегментації
-
-**U-Net** [5] є стандартом де-факто у медичній сегментації зображень. Архітектура має характерну U-подібну форму і складається з двох шляхів:
-
-1. **Encoder (контрактивний шлях)** — поступово зменшує просторову роздільність, витягуючи семантичні ознаки;
-2. **Decoder (розширювальний шлях)** — відновлює просторову роздільність, формуючи маску;
-3. **Skip-connections** — передають просторову інформацію з encoder до decoder, що критично для точного обведення тонких ліній переломів.
-
-![U-NET Architecture](u-net-architecture.png)
-
-Функція втрат для сегментації — комбінована **Dice + BCE Loss**:
-
-$$\mathcal{L}_{seg} = 1 - \text{DSC}(P, G) + \text{BCE}(P, G) = 1 - \frac{2 \sum_i p_i g_i}{\sum_i p_i + \sum_i g_i} - \frac{1}{N}\sum_{i=1}^{N}[g_i \log(p_i) + (1 - g_i)\log(1 - p_i)]$$
-
-де $p_i$ — передбачена ймовірність для пікселя $i$, $g_i$ — ground truth значення.
-
-> **[5]** Ronneberger O., Fischer P., Brox T. _U-Net: Convolutional Networks for Biomedical Image Segmentation._ MICCAI, 2015. arXiv:1505.04597
-
----
-
-## 2.2. Проєктування програмної архітектури рішення
-
-### 2.2.1. Технологічний стек
-
-| Компонент                    | Технологія            |
-| ---------------------------- | --------------------- |
-| Мова програмування           | Python                |
-| Фреймворк глибокого навчання | PyTorch               |
-| Робота з даними              | NumPy, Pandas, Pillow |
-| Аугментація                  | Albumentations        |
-| Візуалізація                 | Matplotlib, OpenCV    |
-| Датасет                      | FracAtlas             |
-
-### 2.2.2. Модульна структура проєкту
-
-```
-project/
-├── data/
-│   └── FracAtlas/              # Датасет
-│       ├── images/
-│       ├── masks/
-│       └── annotations.csv
-├── src/
-│   ├── data_module.py          # Завантаження та аугментація даних
-│   ├── models.py               # Архітектури нейронних мереж
-│   ├── trainer.py              # Цикли навчання та валідації
-│   ├── inference.py            # Каскадний пайплайн інференсу
-│   └── utils.py                # Допоміжні функції та метрики
-├── notebooks/
-│   └── exploration.ipynb       # Розвідковий аналіз даних
-├── configs/
-│   └── config.yaml             # Гіперпараметри
-└── main.py                     # Точка входу
+```mermaid
+flowchart LR
+  A["X-ray"]:::warm --> B["Classifier<br/>ResNet50"]:::soft --> C["Segmenter<br/>U-Net, only above 50%"]:::soft --> D["Outline"]:::cool
+  D ~~~ E[" "]:::gap ~~~ F[" "]:::gap ~~~ G[" "]:::gap ~~~ H[" "]:::gap
+  classDef warm fill:#0C0F18,stroke:#FF4A1C,color:#F4F6FF
+  classDef soft fill:#0C0F18,stroke:#FFB35C,color:#F4F6FF
+  classDef cool fill:#0C0F18,stroke:#2F6BFF,color:#F4F6FF
+  classDef gap fill:none,stroke:none
 ```
 
-### 2.2.3. Опис основних класів та взаємодії
+1. **Classifier.** A ResNet50 network looks at the image at 224 x 224 pixels and gives two answers at once: the probability of a fracture, and a probability for each of hand, leg, hip, shoulder and mixed. Learning two tasks with one network is called multi-task learning.
+2. **Segmenter.** It runs only if the probability of a fracture is above 50%. A U-Net network looks at the image again at 512 x 512 pixels and decides for every pixel whether it belongs to the fracture.
+3. **Outline.** The marked pixels are scaled back to the original image and shown in red.
 
-#### Клас `FracAtlasDataset(torch.utils.data.Dataset)`
+<img src="assets/u-net.svg" alt="The segmenter. On the left the encoder makes the picture smaller in five steps, from 512 to 16 pixels, while the channels grow from 3 to 2048. On the right the decoder makes it larger again in five steps, from 32 to 512 pixels. Dashed lines copy the encoder steps to the decoder steps of the same size" width="100%">
 
-**Модуль:** `data_module.py`
+## The perfect score came from a test without healthy bones
 
-Відповідає за завантаження та передобробку даних з датасету FracAtlas.
+The models learn from [FracAtlas](https://doi.org/10.6084/m9.figshare.22363012.v6), an open set of 4,083 X-rays: 717 broken and 3,366 healthy. The coursework took the lists for training and testing from the folder `Fracture Split`. Those lists hold only the 717 broken ones. The model never saw a healthy bone, so it learned to say "broken" every time, and in a test without healthy bones that is always right.
 
-| Метод / Атрибут                                                   | Опис                                                                                                                            |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `__init__(root_dir, transforms, mode)`                            | Ініціалізація: шлях до даних, трансформації, режим (train/val/test)                                                             |
-| `__getitem__(idx)` → `(tensor, label_bone, label_fracture, mask)` | Повертає тензор зображення $x \in \mathbb{R}^{3 \times 224 \times 224}$, мітку типу кістки, мітку перелому та маску сегментації |
-| `__len__()` → `int`                                               | Повертає розмір датасету                                                                                                        |
+I added healthy images to the test, then trained the classifier again the same way with healthy images in the training part too:
 
-#### Клас `MultiTaskClassifier(nn.Module)`
+| Classifier | Found, of 61 | False alarms, of 281 | AUC |
+|---|---|---|---|
+| Says "broken" every time | 61 | 281 | 0.50 |
+| Coursework | 61 | 281 | 0.43 |
+| Trained again, seed 0 | 45 | 43 | 0.84 |
+| Trained again, seed 1 | 41 | 43 | 0.85 |
+| Trained again, seed 2 | 19 | 2 | 0.84 |
+| Trained again, seed 0 once more | 37 | 41 | 0.82 |
 
-**Модуль:** `models.py`
+A seed is the number that random choices start from. A graphics card adds small differences of its own, so even the same seed does not repeat exactly. The last four rows show how much luck there is in one training. The new classifier does tell broken from healthy, but not well: at the 50% limit it finds from 31 to 74% of the fractures. The run with the fewest false alarms also finds the fewest fractures. Its share of right answers looks good, 81 to 87%, but saying "healthy" every time gives 82%, because most images are healthy.
 
-Мультизадачний класифікатор із спільним backbone та двома task-specific heads.
+The network, the loss, the image changes during training and the five epochs are those of the coursework. Two things differ: the images, and that the epoch with the best AUC on the validation images is kept instead of the last one. The epochs of all four trainings are in [results/classifier_epochs.csv](results/classifier_epochs.csv), in the order of the table.
 
-| Метод / Атрибут                                 | Опис                                                                                                               |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `backbone`                                      | Попередньо навчана CNN (ResNet50, без останнього FC шару). Витягує вектор ознак $f \in \mathbb{R}^{2048}$          |
-| `bone_head`                                     | `nn.Linear(2048, K)` — класифікація типу кістки                                                                    |
-| `fracture_head`                                 | `nn.Linear(2048, 1)` — бінарна класифікація наявності перелому                                                     |
-| `forward(x)` → `(logits_bone, logits_fracture)` | Прямий прохід: $x \xrightarrow{\text{backbone}} f \xrightarrow{\text{heads}} (\hat{y}_{bone}, \hat{p}_{fracture})$ |
+Three more corrections to the coursework:
 
-**Формальний опис forward pass:**
+- **Copies.** 22 of the 82 validation images are in the training list too, saved under other names. In some of them the lower part of the picture is damaged. So the validation scores in the notebook are probably too high. None of the 61 test images has such a copy. In my new split, [splits/](splits), no image is in two parts at once. [make_splits.py](make_splits.py) finds copies by comparing whole images and their upper halves. FracAtlas does not say which images show the same person, so that kind of leak cannot be ruled out. Source: [results/splits.txt](results/splits.txt).
+- **Outline.** The report gives Dice 0.4851 for the fifth and last version of the segmenter. The output saved in the notebook shows that the fourth one was tested, and it gives the same number again. The fifth, which the app uses, gets 0.5026. Both numbers are means over batches of four images, as in the coursework. The plain mean over the 61 images is 0.49. In 10 of them it misses the fracture completely.
+- **Part of the body.** The F1 score of 0.9055 in the report was measured on the training images. On the test images it is 0.887. F1 is 1 when nothing is missed and nothing is named by mistake.
 
-$$f = \text{backbone}(x), \quad f \in \mathbb{R}^{2048}$$
-$$\hat{y}_{bone} = W_{bone} \cdot f + b_{bone}, \quad \hat{y}_{bone} \in \mathbb{R}^{K}$$
-$$\hat{p}_{fracture} = \sigma(W_{frac} \cdot f + b_{frac}), \quad \hat{p}_{fracture} \in [0, 1]$$
+## Run it
 
-де $\sigma$ — сигмоїдна функція активації.
+You need Python 3.12.
 
-#### Клас `FractureSegmenter(nn.Module)`
-
-**Модуль:** `models.py`
-
-Реалізує архітектуру U-Net для семантичної сегментації переломів.
-
-| Метод / Атрибут       | Опис                                                                                      |
-| --------------------- | ----------------------------------------------------------------------------------------- |
-| `encoder`             | Контрактивний шлях (4 блоки: Conv → Conv → MaxPool)                                       |
-| `bottleneck`          | Центральний блок (Conv 1024)                                                              |
-| `decoder`             | Розширювальний шлях (4 блоки: UpConv → Concat → Conv → Conv)                              |
-| `forward(x)` → `mask` | $x \in \mathbb{R}^{3 \times H \times W} \mapsto \hat{M} \in [0, 1]^{1 \times H \times W}$ |
-
-**Операція однієї енкодер-ступені:**
-
-$$h_l = \text{ReLU}(\text{BN}(\text{Conv}_{3 \times 3}(\text{ReLU}(\text{BN}(\text{Conv}_{3 \times 3}(h_{l-1}))))))$$
-$$h_l^{\downarrow} = \text{MaxPool}_{2 \times 2}(h_l)$$
-
-**Операція однієї декодер-ступені:**
-
-$$h_l^{\uparrow} = \text{UpConv}_{2 \times 2}(h_{l+1})$$
-$$h_l' = \text{Concat}(h_l^{\uparrow}, h_l^{skip})$$
-$$h_l^{out} = \text{Conv}_{3 \times 3}(\text{Conv}_{3 \times 3}(h_l'))$$
-
-#### Клас `CascadePipeline`
-
-**Модуль:** `inference.py`
-
-Клас-обгортка, що реалізує каскадну логіку інференсу.
-
-| Метод / Атрибут           | Опис                                            |
-| ------------------------- | ----------------------------------------------- |
-| `classifier`              | Завантажена модель `MultiTaskClassifier`        |
-| `segmenter`               | Завантажена модель `FractureSegmenter`          |
-| `threshold`               | Порогове значення $\tau$ (за замовчуванням 0.5) |
-| `predict(image)` → `dict` | Повний каскадний конвеєр обробки знімка         |
-
-### 2.2.4. Алгоритмічний опис каскадного конвеєра
-
-**Алгоритм 1: Каскадний інференс (CascadePipeline.predict)**
-
-```
-АЛГОРИТМ: CascadeInference
-ВХІД: зображення x ∈ ℝ^(C×H×W), поріг τ
-ВИХІД: result = {bone_type, fracture_prob, mask (опціонально)}
-
-1.  x_tensor ← preprocess(x)                    // Нормалізація, resize до 224×224
-2.  f ← backbone(x_tensor)                      // Витяг ознак, f ∈ ℝ^2048
-3.  logits_bone ← bone_head(f)                  // Логіти типу кістки
-4.  logit_frac ← fracture_head(f)               // Логіт перелому
-5.  ŷ_bone ← argmax(softmax(logits_bone))       // Передбачений тип кістки
-6.  p̂ ← σ(logit_frac)                           // Ймовірність перелому
-7.  result ← {bone_type: ŷ_bone, fracture_prob: p̂}
-8.  ЯКЩО p̂ > τ:
-9.      x_seg ← preprocess_for_segmentation(x)  // Resize до 512×512
-10.     M̂ ← segmenter(x_seg)                    // Генерація маски
-11.     M̂_binary ← (M̂ > 0.5)                    // Бінаризація маски
-12.     result.mask ← M̂_binary
-13. ІНАКШЕ:
-14.     result.mask ← None                       // Перелом не виявлено
-15. ПОВЕРНУТИ result
+```bash
+git clone https://github.com/LatkoArtem/multitask-bone-fracture-ai
+cd multitask-bone-fracture-ai
+python -m venv .venv
+source .venv/bin/activate  # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python download.py
+python app.py
 ```
 
-### 2.2.5. Схема взаємодії компонентів (приклад)
+Open http://127.0.0.1:7860, click one of the two drawn bones and press Analyze. `download.py` gets the two coursework models, 225 MB, from [my Google Drive](https://drive.google.com/drive/folders/12xBrGNI7BdlwKPXDO2MbMS25_TzWwuTd), no account needed. Without them the app starts as a demo with random answers and says so. No graphics card is needed. If the port is taken, set another one: `GRADIO_SERVER_PORT=7861 python app.py`.
 
-```
-                    ┌────────────────────────────────┐
-                    │    Вхідне рентгенівське        │
-                    │    зображення (JPG/PNG/DICOM)  │
-                    └───────────────┬────────────────┘
-                                    │
-                                    ▼
-                    ┌────────────────────────────────┐
-                    │     Preprocessing Module       │
-                    │ (resize, normalize, to_tensor) │
-                    └───────────────┬────────────────┘
-                                    │
-                                    ▼
-              ┌───────────────────────────────────────────┐
-              │         MultiTaskClassifier               │
-              │  ┌─────────────────────────────────────┐  │
-              │  │     Shared Backbone (ResNet50)      │  │
-              │  │          f ∈ ℝ^2048                 │  │
-              │  └────────┬───────────────┬────────────┘  │
-              │           │               │               │
-              │    ┌──────▼──────┐  ┌─────▼──────────┐    │
-              │    │  Bone Head  │  │ Fracture Head  │    │
-              │    │ (K класів)  │  │ (бінарний)     │    │
-              │    └──────┬──────┘  └─────┬──────────┘    │
-              └───────────┼───────────────┼───────────────┘
-                          │               │
-                   ŷ_bone = "Tibia"    p̂ = 0.87
-                                          │
-                                    ┌─────▼─────┐
-                                    │  p̂ > τ ?  │
-                                    └──┬─────┬──┘
-                               Так ────┘     └──── Ні
-                                │                   │
-                        ┌───────▼────────┐   ┌──────▼──────┐
-                        │ Fracture       │   │  Результат: │
-                        │ Segmenter      │   │  "Норма"    │
-                        │ (U-Net)        │   └─────────────┘
-                        └───────┬────────┘
-                                │
-                        ┌───────▼────────┐
-                        │ Бінарна маска  │
-                        │ перелому       │
-                        │ M̂ ∈ {0,1}^HxW  │
-                        └───────┬────────┘
-                                │
-                        ┌───────▼────────────────────────┐
-                        │    Візуалізація:               │
-                        │    Overlay маски на знімок     │
-                        │    + Діагностичний звіт        │
-                        └────────────────────────────────┘
+## Repeat the measurements
+
+```bash
+python download.py --data
+python make_splits.py
+python evaluate.py
+python train_classifier.py
+python evaluate.py --classifier notebooks/classifier_with_healthy.pth
+python app.py --classifier notebooks/classifier_with_healthy.pth
 ```
 
-### 2.2.6. Математичний опис процесу навчання
+`--data` adds FracAtlas, 338 MB. Each of the four trainings took 16 to 29 minutes on a laptop with an RTX 3050, the seconds of every epoch are in [results/classifier_epochs.csv](results/classifier_epochs.csv). On Windows `pip` installs PyTorch for the processor only. For an NVIDIA card run this before the line with `requirements.txt`:
 
-#### Етап 1: Навчання мультизадачного класифікатора
+```bash
+pip install --no-cache-dir torch==2.14.1 torchvision==0.29.1 --index-url https://download.pytorch.org/whl/cu126
+```
 
-Мінімізація зваженої суми функцій втрат:
+The segmenter is trained only in [the coursework notebook](notebooks/exploration_main.ipynb), 200 epochs in four runs. The notebook also needs `pip install notebook matplotlib scikit-learn tqdm`.
 
-$$\theta^* = \arg\min_{\theta} \frac{1}{N} \sum_{i=1}^{N} \left[ \lambda_1 \cdot \mathcal{L}_{CE}(\hat{y}_{bone}^{(i)}, y_{bone}^{(i)}) + \lambda_2 \cdot \mathcal{L}_{BCE}(\hat{p}^{(i)}, y_{frac}^{(i)}) \right]$$
+## Tests
 
-де $N$ — розмір навчальної вибірки, $\theta$ — всі параметри моделі (backbone + heads).
+```bash
+python -m pytest
+```
 
-**Оновлення ваг (Adam optimizer):**
+The tests need neither the models nor FracAtlas. They check that the segmenter runs only above the threshold, compare image preparation, masks, data loading and the loss with the notebook's own cells, train for three epochs on invented images to see that the best one is kept, look for copies, whole and damaged, and ask the running app about both drawings. GitHub Actions runs them on every pull request.
 
-$$m_t = \beta_1 m_{t-1} + (1 - \beta_1) \nabla_\theta \mathcal{L}$$
-$$v_t = \beta_2 v_{t-1} + (1 - \beta_2) (\nabla_\theta \mathcal{L})^2$$
-$$\theta_{t+1} = \theta_t - \eta \cdot \frac{\hat{m}_t}{\sqrt{\hat{v}_t} + \epsilon}$$
+What was checked and how:
 
-де $\eta$ — learning rate, $\beta_1 = 0.9$, $\beta_2 = 0.999$.
+- With the real models and the real dataset: the commands under "Run it" and "Repeat the measurements", and the numbers in [results/](results).
+- With random weights and invented images: the tests.
+- Not checked: X-rays from anywhere but FracAtlas, and the training of the segmenter. I did not run the notebooks again from start to end.
 
-#### Етап 2: Навчання сегментаційної моделі
+## What it does not do yet
 
-$$\phi^* = \arg\min_{\phi} \frac{1}{|\mathcal{D}_{frac}|} \sum_{(x, M) \in \mathcal{D}_{frac}} \mathcal{L}_{seg}(\text{UNet}_\phi(x), M)$$
+- Find fractures reliably. At a threshold of 50% the classifier trained with healthy images misses from 26 to 69% of them. The next steps are a threshold chosen on the validation images, and training for longer than five epochs.
+- Publish that classifier. `download.py` brings the coursework one, the better one has to be trained.
+- Outline well. The segmenter learned from 574 images, and half of the overlap is still missing.
+- Read DICOM, the format hospitals use. PNG, JPEG and WebP work, 16-bit PNG too.
 
-де $\mathcal{D}_{frac}$ — підмножина даних, що містять переломи, $\phi$ — параметри U-Net.
+## The coursework
 
-#### Повна цільова функція оптимізації
+The technical report is in Ukrainian and stays as it was written, with the 100% in it: [reports/project_report.md](reports/project_report.md).
 
-$$\min_{\theta, \phi} \quad \mathcal{L}_{total} = \underbrace{\lambda_1 \mathcal{L}_{bone} + \lambda_2 \mathcal{L}_{fracture}}_{\text{classification stage}} + \underbrace{\lambda_3 \mathcal{L}_{seg}}_{\text{segmentation stage}}$$
-
-### 2.2.7. Структури даних та обмін інформацією
-
-Взаємодія між компонентами відбувається через обмін багатовимірними масивами (**тензорами**):
-
-| Тензор                 | Розмірність        | Опис                               |
-| ---------------------- | ------------------ | ---------------------------------- |
-| Вхідне зображення      | $(B, C, H, W)$     | Батч зображень, $B$ — розмір батчу |
-| Feature map (backbone) | $(B, 2048)$        | Вектор ознак після GAP             |
-| Logits bone            | $(B, K)$           | Логіти класифікації типу кістки    |
-| Logit fracture         | $(B, 1)$           | Логіт наявності перелому           |
-| Маска сегментації      | $(B, 1, H_s, W_s)$ | Попіксельна маска перелому         |
-
----
-
-## Список використаних джерел
-
-1. He K., Zhang X., Ren S., Sun J. _Deep Residual Learning for Image Recognition._ CVPR, 2016. DOI: 10.1109/CVPR.2016.90
-2. Huang G., Liu Z., Van Der Maaten L., Weinberger K. Q. _Densely Connected Convolutional Networks._ CVPR, 2017. DOI: 10.1109/CVPR.2017.243
-3. Liu Z., Mao H., Wu C.-Y. et al. _A ConvNet for the 2020s._ CVPR, 2022. arXiv:2201.03545
-4. Caruana R. _Multitask Learning._ Machine Learning, 28(1), 41–75, 1997. DOI: 10.1023/A:1007379606734
-5. Ronneberger O., Fischer P., Brox T. _U-Net: Convolutional Networks for Biomedical Image Segmentation._ MICCAI, 2015. arXiv:1505.04597
-
----
-
-## Посилання на датасет та моделі (.pth)
-
-Датасет: https://www.kaggle.com/datasets/akshayramakrishnan28/fracture-classification-dataset
-
-Моделі: https://drive.google.com/drive/folders/12xBrGNI7BdlwKPXDO2MbMS25_TzWwuTd?usp=sharing
+FracAtlas is by Iftekharul Abedeen and co-authors, [Scientific Data, 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10404222/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A few of its images are in the saved outputs of the notebooks, with fractures marked on top.

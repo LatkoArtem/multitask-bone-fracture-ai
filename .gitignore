@@ -10,6 +10,7 @@ notebooks/*.pth
 notebooks/*.pt
 *.pth
 *.pt
+*.part
 
 # Якщо хочеш зберегти ваги через Git LFS - закоментуй рядки
 # вище та виконай: git lfs track "*.pth"

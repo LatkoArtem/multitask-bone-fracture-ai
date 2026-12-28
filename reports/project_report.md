@@ -384,8 +384,6 @@ App автоматично шукає найновіший `fracture_segmenter_v
 multitask-bone-fracture-ai/
 ├── app.py                              # Gradio веб-застосунок
 ├── structure.py                        # Утиліта виводу структури проекту
-├── Курсова_робота.md                  # Документація курсової роботи
-├── u-net-architecture.png              # Схема U-Net архітектури
 ├── configs/
 │   └── config.yaml                    # Гіперпараметри навчання
 ├── src/
