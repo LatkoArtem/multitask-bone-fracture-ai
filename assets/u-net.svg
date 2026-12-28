@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" font-family="Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="U-Net with a ResNet50 encoder">
+<rect width="1200" height="640" fill="#05070C"/><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#8A93A8"/></marker></defs>
+<text x="60" y="44" fill="#FFB35C" font-size="19" font-weight="600">Encoder: ResNet50 from ImageNet</text><text x="1140" y="44" text-anchor="end" fill="#6F9BFF" font-size="19" font-weight="600">Decoder: gives the picture its size back</text>
+<rect x="60" y="70" width="220" height="58" rx="6" fill="#0C0F18" stroke="#FF4A1C" stroke-width="1.6"/><text x="170.0" y="95" text-anchor="middle" fill="#F4F6FF" font-size="17" font-weight="600">512 x 512</text><text x="170.0" y="116" text-anchor="middle" fill="#B4BCCF" font-size="15">image, 3 channels</text>
+<path d="M170.0 128L196.0 159" stroke="#8A93A8" stroke-width="1.5" marker-end="url(#a)" fill="none"/>
+<rect x="112" y="162" width="220" height="58" rx="6" fill="#0C0F18" stroke="#FFB35C" stroke-width="1.6"/><text x="222.0" y="187" text-anchor="middle" fill="#F4F6FF" font-size="17" font-weight="600">256 x 256</text><text x="222.0" y="208" text-anchor="middle" fill="#B4BCCF" font-size="15">stem, 64 channels</text>
+<path d="M222.0 220L248.0 251" stroke="#8A93A8" stroke-width="1.5" marker-end="url(#a)" fill="none"/>
+<rect x="164" y="254" width="220" height="58" rx="6" fill="#0C0F18" stroke="#FFB35C" stroke-width="1.6"/><text x="274.0" y="279" text-anchor="middle" fill="#F4F6FF" font-size="17" font-weight="600">128 x 128</text><text x="274.0" y="300" text-anchor="middle" fill="#B4BCCF" font-size="15">stage 1, 256 channels</text>
+<path d="M274.0 312L300.0 343" stroke="#8A93A8" stroke-width="1.5" marker-end="url(#a)" fill="none"/>
+<rect x="216" y="346" width="220" height="58" rx="6" fill="#0C0F18" stroke="#FFB35C" stroke-width="1.6"/><text x="326.0" y="371" text-anchor="middle" fill="#F4F6FF" font-size="17" font-weight="600">64 x 64</text><text x="326.0" y="392" text-anchor="middle" fill="#B4BCCF" font-size="15">stage 2, 512 channels</text>
+<path d="M326.0 404L352.0 435" stroke="#8A93A8" stroke-width="1.5" marker-end="url(#a)" fill="none"/>
+<rect x="268" y="438" width="220" height="58" rx="6" fill="#0C0F18" stroke="#FFB35C" stroke-width="1.6"/><text x="378.0" y="463" text-anchor="middle" fill="#F4F6FF" font-size="17" font-weight="600">32 x 32</text><text x="378.0" y="484" text-anchor="middle" fill="#B4BCCF" font-size="15">stage 3, 1024 channels</text>
+<path d="M378.0 496L470 527" stroke="#8A93A8" stroke-width="1.5" marker-end="url(#a)" fill="none"/>
+<rect x="470" y="530" width="260" height="58" rx="6" fill="#0C0F18" stroke="#FFB35C" stroke-width="1.6"/><text x="600.0" y="555" text-anchor="middle" fill="#F4F6FF" font-size="17" font-weight="600">16 x 16</text><text x="600.0" y="576" text-anchor="middle" fill="#B4BCCF" font-size="15">stage 4, 2048 channels</text>
+<rect x="920" y="70" width="220" height="58" rx="6" fill="#0C0F18" stroke="#2F6BFF" stroke-width="1.6"/><text x="1030.0" y="95" text-anchor="middle" fill="#F4F6FF" font-size="17" font-weight="600">512 x 512</text><text x="1030.0" y="116" text-anchor="middle" fill="#B4BCCF" font-size="15">block 5, 16 channels</text>
+<path d="M1004.0 162L1030.0 131" stroke="#8A93A8" stroke-width="1.5" marker-end="url(#a)" fill="none"/>
+<rect x="868" y="162" width="220" height="58" rx="6" fill="#0C0F18" stroke="#2F6BFF" stroke-width="1.6"/><text x="978.0" y="187" text-anchor="middle" fill="#F4F6FF" font-size="17" font-weight="600">256 x 256</text><text x="978.0" y="208" text-anchor="middle" fill="#B4BCCF" font-size="15">block 4, 32 channels</text>
+<path d="M952.0 254L978.0 223" stroke="#8A93A8" stroke-width="1.5" marker-end="url(#a)" fill="none"/>
+<path d="M336 191L862 191" stroke="#FFB35C" stroke-width="1.5" stroke-dasharray="6 6" marker-end="url(#a)"/>
+<rect x="816" y="254" width="220" height="58" rx="6" fill="#0C0F18" stroke="#2F6BFF" stroke-width="1.6"/><text x="926.0" y="279" text-anchor="middle" fill="#F4F6FF" font-size="17" font-weight="600">128 x 128</text><text x="926.0" y="300" text-anchor="middle" fill="#B4BCCF" font-size="15">block 3, 64 channels</text>
+<path d="M900.0 346L926.0 315" stroke="#8A93A8" stroke-width="1.5" marker-end="url(#a)" fill="none"/>
+<path d="M388 283L810 283" stroke="#FFB35C" stroke-width="1.5" stroke-dasharray="6 6" marker-end="url(#a)"/>
+<rect x="764" y="346" width="220" height="58" rx="6" fill="#0C0F18" stroke="#2F6BFF" stroke-width="1.6"/><text x="874.0" y="371" text-anchor="middle" fill="#F4F6FF" font-size="17" font-weight="600">64 x 64</text><text x="874.0" y="392" text-anchor="middle" fill="#B4BCCF" font-size="15">block 2, 128 channels</text>
+<path d="M848.0 438L874.0 407" stroke="#8A93A8" stroke-width="1.5" marker-end="url(#a)" fill="none"/>
+<path d="M440 375L758 375" stroke="#FFB35C" stroke-width="1.5" stroke-dasharray="6 6" marker-end="url(#a)"/>
+<rect x="712" y="438" width="220" height="58" rx="6" fill="#0C0F18" stroke="#2F6BFF" stroke-width="1.6"/><text x="822.0" y="463" text-anchor="middle" fill="#F4F6FF" font-size="17" font-weight="600">32 x 32</text><text x="822.0" y="484" text-anchor="middle" fill="#B4BCCF" font-size="15">block 1, 256 channels</text>
+<path d="M730 530L822.0 499" stroke="#8A93A8" stroke-width="1.5" marker-end="url(#a)" fill="none"/>
+<path d="M492 467L706 467" stroke="#FFB35C" stroke-width="1.5" stroke-dasharray="6 6" marker-end="url(#a)"/>
+<text x="600" y="182" text-anchor="middle" fill="#B4BCCF" font-size="15">copied across: where the edges are</text>
+<text x="600" y="92" text-anchor="middle" fill="#B4BCCF" font-size="15">The last block gives one number for every pixel:</text><text x="600" y="112" text-anchor="middle" fill="#B4BCCF" font-size="15">how likely it belongs to the break.</text>
+</svg>

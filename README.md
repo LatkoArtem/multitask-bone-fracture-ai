@@ -40,6 +40,8 @@ flowchart LR
 2. **Segmenter.** It runs only if the probability of a fracture is above 50%. A U-Net network looks at the image again at 512 x 512 pixels and decides for every pixel whether it belongs to the fracture.
 3. **Outline.** The marked pixels are scaled back to the original image and shown in red.
 
+<img src="assets/u-net.svg" alt="The segmenter. On the left the encoder makes the picture smaller in five steps, from 512 to 16 pixels, while the channels grow from 3 to 2048. On the right the decoder makes it larger again in five steps, from 32 to 512 pixels. Dashed lines copy the encoder steps to the decoder steps of the same size" width="100%">
+
 ## The perfect score came from a test without healthy bones
 
 The models learn from [FracAtlas](https://doi.org/10.6084/m9.figshare.22363012.v6), an open set of 4,083 X-rays: 717 broken and 3,366 healthy. The coursework took the lists for training and testing from the folder `Fracture Split`. Those lists hold only the 717 broken ones. The model never saw a healthy bone, so it learned to say "broken" every time, and in a test without healthy bones that is always right.
@@ -123,6 +125,6 @@ What was checked and how:
 
 ## The coursework
 
-The text is in Ukrainian and stays as it was handed in, with the 100% in it: [Курсова_робота.md](Курсова_робота.md), [reports/project_report.md](reports/project_report.md) and a PDF in [reports/](reports).
+The technical report is in Ukrainian and stays as it was written, with the 100% in it: [reports/project_report.md](reports/project_report.md).
 
 FracAtlas is by Iftekharul Abedeen and co-authors, [Scientific Data, 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10404222/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A few of its images are in the saved outputs of the notebooks, with fractures marked on top.
