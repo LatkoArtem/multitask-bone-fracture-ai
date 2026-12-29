@@ -7,9 +7,11 @@ Fractured images that are in two parts at once:
   valid and train: 22 of 82
   test and train: 0 of 61
   test and valid: 0 of 61
-Copies removed from train: 50
 Copies removed from valid: 3
+Copies removed from train: 50
+Neighbours removed from valid: 88
+Neighbours removed from train: 1182
 The split with healthy images:
-  train   552 fractured  2619 healthy
-  valid    82 fractured   376 healthy
+  train   490 fractured  1499 healthy
+  valid    77 fractured   293 healthy
   test     61 fractured   281 healthy
