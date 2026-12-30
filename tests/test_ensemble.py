@@ -49,8 +49,9 @@ def test_limits_keep_their_promises():
     assert got['found or not sure'] >= evaluate_ensemble.FOUND and got['healthy called broken'] <= 1 - evaluate_ensemble.QUIET + 1e-9
     assert 0 < got['not sure'] < 1
     # One step tighter and a promise is broken, so the limits are not wider than they have to be.
-    assert (p[broken] >= np.nextafter(low, 1)).mean() < evaluate_ensemble.FOUND + 1 / broken.sum()
-    assert (p[~broken] >= np.nextafter(high, 0)).mean() > 1 - evaluate_ensemble.QUIET - 1 / (~broken).sum()
+    assert (p[broken] >= low + 1e-4).mean() < evaluate_ensemble.FOUND
+    assert (p[~broken] >= high - 1e-4).mean() > 1 - evaluate_ensemble.QUIET
+    assert (low, high) == (round(low, 4), round(high, 4))
 
 
 def test_limits_never_cross():

@@ -1,0 +1,12 @@
+4 readers, raw AUC 0.941, scale 1.123, shift 0.546
+low 0.0556, high 0.4658
+  found or not sure: 0.961
+  found: 0.727
+  missed: 0.039
+  healthy called healthy: 0.625
+  healthy called broken: 0.027
+  not sure: 0.324
+  right when sure: 0.956
+  AUC: 0.941
+  Brier: 0.069
+  calibration error: 0.037

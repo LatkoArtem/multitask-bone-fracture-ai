@@ -38,11 +38,12 @@ def fit(p, broken) -> tuple:
 
 
 def choose_limits(p, broken) -> tuple:
-    """The highest lower limit and the lowest upper limit that keep the two promises above on these images."""
+    """The highest lower limit and the lowest upper limit, in steps of 0.0001, that keep the two promises above on these images."""
     sick, well = np.sort(p[broken]), np.sort(p[~broken])
     low = sick[int(np.floor((1 - FOUND) * len(sick) + 1e-9))]
     high = np.nextafter(well[int(np.ceil(QUIET * len(well) - 1e-9)) - 1], 1)
-    return float(low), float(max(low, high))
+    low, high = np.floor(low * 1e4) / 1e4, np.ceil(high * 1e4) / 1e4  # outwards: rounding must not break a promise
+    return round(float(low), 4), round(float(max(low, high)), 4)
 
 
 def shares(p, broken, low, high) -> dict:
@@ -87,7 +88,7 @@ def choose(a, device):
     raw, _ = ask(model, images, device)
     scale, shift = fit(raw, broken)
     p = 1 / (1 + np.exp(-(np.log(raw / (1 - raw)) * scale + shift)))
-    low, high = (round(x, 4) for x in choose_limits(p, broken))
+    low, high = choose_limits(p, broken)
     model.settings.update(scale=scale, shift=shift)
     model.save(ENSEMBLE)
     part = shares(p, broken, low, high)
