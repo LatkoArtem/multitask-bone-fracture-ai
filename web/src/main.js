@@ -136,7 +136,7 @@ function reading(which) {
   box.dataset.said = said
   box.innerHTML = `
     <h3>${t[which]}</h3>${mark && `<p class="mark ${mark[0]}">${icon(mark[0])}${mark[1]}</p>`}
-    <p class="verdict">${icon(said)}<span>${t[said]}</span><b>${percent(p)}</b></p>
+    <p class="verdict">${icon(said)}<span>${t[said]}${said === 'unsure' ? `<small>${t.doctor}</small>` : ''}</span><b>${percent(p)}</b></p>
     <div class="strip" role="img" aria-label="${t.strip(percent(p), t[which])}">
       ${zones.map(([name, a, b]) => `<i class="${name}" style="width:${(b - a) * 100}%"></i>`).join('')}
       <u style="left:${Math.min(Math.max(p * 100, 0.8), 99.2)}%"></u>
@@ -202,7 +202,7 @@ function results() {
     <figure class="crowd ${key}"><figcaption>${name}</figcaption>${zones.map(zone => {
       const here = all.filter(x => say(x[key]) === zone).sort((a, b) => a.fractured - b.fractured || a[key] - b[key])
       const broken = here.filter(x => x.fractured).length
-      return `<div class="zone ${zone}"><p><b>${t[zone === 'unsure' ? 'zoneUnsure' : zone]}</b><span>${t.crowd[zone](here.length - broken, broken)}</span></p>
+      return `<div class="zone ${zone}"><p><b>${t[zone]}</b><span>${t.crowd[zone](here.length - broken, broken)}</span></p>
         <div class="dots" aria-hidden="true">${here.map(x => `<i class="${x.fractured ? 'b' : ''}${shown.has(x.id) ? ' on' : ''}" ${shown.has(x.id) ? `data-id="${x.id}"` : ''} title="${x.fractured ? t.broken : t.whole}, ${percent(x[key])}"></i>`).join('')}</div></div>`
     }).join('')}</figure>`).join('') + `<p class="key"><i></i>${t.crowdWhole}<i class="b"></i>${t.crowdBroken}</p>`
   const show = (k, v) => number(k === 'AUC' || k === 'calibration error' ? v.toFixed(2) : `${Math.round(v * 100)}%`)
