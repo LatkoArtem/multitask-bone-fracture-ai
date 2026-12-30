@@ -9,6 +9,7 @@ Fractured images that are in two parts at once:
   test and valid: 0 of 61
 Copies removed from valid: 3
 Copies removed from train: 50
+Test images with a neighbour in train, the first split with healthy images: 285 of 342, healthy 245 of 281
 Neighbours removed from valid: 88
 Neighbours removed from train: 1182
 The split with healthy images:

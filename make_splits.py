@@ -81,6 +81,9 @@ def main(root: Path, out: Path):
     # Neither a copy nor another image of the same person may sit on both sides. The test part stays whole.
     for what, found in (('Copies', lambda names, among: copies(prints, names, among)),
                         ('Neighbours', lambda names, among: neighbours(names, among, body))):
+        if what == 'Neighbours':
+            shared = neighbours(new['test'], new['train'], body)
+            print(f'Test images with a neighbour in train, the first split with healthy images: {len(shared)} of {len(new["test"])}, healthy {int((labels[shared] == 0).sum())} of {len(healthy["test"])}')
         for p, later in (('valid', ('test',)), ('train', ('valid', 'test'))):
             drop = set(found(new[p], [n for q in later for n in new[q]]))
             new[p] = [n for n in new[p] if n not in drop]
