@@ -1,0 +1,28 @@
+342 test images, 61 of them fractured. Limits 0.0556 and 0.4658, chosen on the validation part.
+In brackets: 95% bootstrap interval, 5000 draws of the images.
+
+                                      coursework          second version
+found or not sure          100.0% (100.0% to 100.0%)      90.2% (81.8% to 96.8%)
+found                      100.0% (100.0% to 100.0%)      59.0% (46.2% to 71.2%)
+missed                           0.0% (0.0% to 0.0%)        9.8% (3.2% to 18.2%)
+healthy called healthy           0.0% (0.0% to 0.0%)      65.8% (60.3% to 71.3%)
+healthy called broken      100.0% (100.0% to 100.0%)         3.6% (1.5% to 5.9%)
+not sure                         0.0% (0.0% to 0.0%)      30.7% (26.0% to 35.7%)
+right when sure               17.8% (14.0% to 21.9%)      93.2% (89.9% to 96.2%)
+AUC                           0.432 (0.359 to 0.503)      0.905 (0.860 to 0.944)
+Brier                         0.822 (0.781 to 0.860)      0.077 (0.057 to 0.100)
+calibration error             0.822 (0.781 to 0.860)      0.032 (0.022 to 0.068)
+
+Second version, images:
+  fractured fracture 36, unsure 19, healthy 6, of 61
+  healthy   fracture 10, unsure 86, healthy 185, of 281
+
+Promised and real share of fractures, images in groups of equal size:
+  0.008 to 0.020: promised 0.016, real 0.000
+  0.020 to 0.025: promised 0.023, real 0.000
+  0.025 to 0.033: promised 0.028, real 0.070
+  0.033 to 0.047: promised 0.040, real 0.023
+  0.047 to 0.076: promised 0.058, real 0.093
+  0.079 to 0.153: promised 0.107, real 0.140
+  0.154 to 0.568: promised 0.289, real 0.310
+  0.604 to 0.997: promised 0.885, real 0.810
