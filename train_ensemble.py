@@ -4,7 +4,7 @@
     python train_ensemble.py --cache data/cache --seed 0 --out notebooks/reader-0.pth
 
 --prepare shrinks every image once, so that training does not wait for the disk. Only the train and valid parts are
-read here. A finished --out is not trained again, so an interrupted series continues with the same commands.
+read here. The state is saved after every epoch: the same command continues an interrupted training and skips a finished one.
 """
 import argparse
 import csv
@@ -12,6 +12,7 @@ import math
 import time
 from pathlib import Path
 
+import cv2
 import numpy as np
 import torch
 import torch.nn.functional as F
@@ -20,7 +21,7 @@ from torch.optim.swa_utils import AveragedModel, get_ema_multi_avg_fn
 
 from evaluate import ROOT, auc, split
 from src.dataset import make_masks
-from src.ensemble import Reader, shrink
+from src.ensemble import Reader
 
 STORED = 512
 
@@ -31,16 +32,14 @@ def prepare(data: Path, cache: Path):
     cache.mkdir(parents=True, exist_ok=True)
     for part in ('train', 'valid'):
         images = split(data, part, None)
-        grey = np.zeros((len(images), STORED, STORED), np.uint8)
-        place = np.zeros((len(images), STORED // 4, STORED // 4), np.uint8)
-        labels = np.zeros((len(images), 6), np.float32)
+        new = lambda name, kind, *shape: np.lib.format.open_memmap(cache / f'{part}-{name}.npy', 'w+', kind, (len(images), *shape))
+        grey, place, labels = new('grey', np.uint8, STORED, STORED), new('place', np.uint8, STORED // 4, STORED // 4), new('labels', np.float32, 6)
         for i, (image, bone, fracture, mask) in enumerate(images):
-            grey[i] = (shrink(torch.from_numpy(image), STORED)[0, 0] * 255).round().clamp(0, 255).byte().numpy()
+            way = cv2.INTER_AREA if min(image.shape[:2]) > STORED else cv2.INTER_LINEAR
+            grey[i] = cv2.resize(cv2.cvtColor(image, cv2.COLOR_RGB2GRAY), (STORED, STORED), interpolation=way)
             if mask.any():
-                place[i] = F.adaptive_max_pool2d(torch.from_numpy(mask)[None, None], STORED // 4)[0, 0].numpy() * 255
-            labels[i] = [*bone, fracture]
-        for name, x in (('grey', grey), ('place', place), ('labels', labels)):
-            np.save(cache / f'{part}-{name}.npy', x)
+                place[i] = (cv2.resize(mask, (STORED // 4,) * 2, interpolation=cv2.INTER_AREA) > 0.05) * 255
+            labels[i] = [*bone.tolist(), float(fracture)]
         print(f'{part}: {len(images)}', flush=True)
 
 
@@ -85,6 +84,11 @@ def loss_of(said, labels, place, aux: float):
     return loss
 
 
+def half(device):
+    """bfloat16 and not float16: with float16 cuDNN's batch norm took 93% of the time of a step on an RTX 3050."""
+    return torch.autocast(device.type, torch.bfloat16, enabled=device.type == 'cuda')
+
+
 @torch.no_grad()
 def answers(model, count: int, batch, size: int) -> np.ndarray:
     model.eval()
@@ -92,7 +96,7 @@ def answers(model, count: int, batch, size: int) -> np.ndarray:
     for i in range(0, count, 16):
         x, _, _ = batch(np.arange(i, min(i + 16, count)))
         x = F.interpolate(x, (size, size), mode='bilinear', align_corners=False, antialias=True)
-        with torch.autocast(x.device.type, enabled=x.device.type == 'cuda'):
+        with half(x.device):
             out.append(torch.sigmoid(model(x)[1][:, 0].float()).cpu())
     return torch.cat(out).numpy()
 
@@ -112,27 +116,33 @@ def main(a):
     steps = count // a.batch
     total, warm = steps * a.epochs, steps
     schedule = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda i: min((i + 1) / warm, 0.5 * (1 + math.cos(math.pi * i / total))))
-    scaler = torch.amp.GradScaler(enabled=device.type == 'cuda')
     # Every third image in a batch is a broken bone, in the train part it is every sixth.
     weight = np.where(broken, (1 / 3) / broken.sum(), (2 / 3) / (~broken).sum())
     print(f'{a.backbone}, {a.size} px, seed {a.seed}, aux {a.aux}: {count} images to train, {valid_count} to validate, {device.type}', flush=True)
 
-    rows = []
-    for epoch in range(1, a.epochs + 1):
+    rows, unfinished = [], a.out.with_suffix('.part')
+    if unfinished.exists():
+        state = torch.load(unfinished, map_location='cpu', weights_only=True)
+        for x, name in ((model, 'model'), (kept, 'kept'), (optimizer, 'optimizer'), (schedule, 'schedule')):
+            x.load_state_dict(state[name])
+        rows, rng.bit_generator.state = state['rows'], state['numpy']
+        torch.set_rng_state(state['torch'])
+        if device.type == 'cuda':
+            torch.cuda.set_rng_state(state['cuda'])
+        print(f'continued after epoch {len(rows)}', flush=True)
+    for epoch in range(len(rows) + 1, a.epochs + 1):
         start, sum_loss = time.time(), 0.0
         model.train()
         for index in rng.choice(count, (steps, a.batch), p=weight):
             x, place, labels = batch(index)
             x, place = change(x, place, a.size)
-            with torch.autocast(device.type, enabled=device.type == 'cuda'):
+            with half(device):
                 said = model(x.contiguous(memory_format=torch.channels_last))
             loss = loss_of([s.float() for s in said], labels, place, a.aux)
             optimizer.zero_grad(set_to_none=True)
-            scaler.scale(loss).backward()
-            scaler.unscale_(optimizer)
+            loss.backward()
             nn.utils.clip_grad_norm_(model.parameters(), 2.0)
-            scaler.step(optimizer)
-            scaler.update()
+            optimizer.step()
             schedule.step()
             kept.update_parameters(model)
             sum_loss += loss.item()
@@ -145,9 +155,13 @@ def main(a):
         print(*(f'{k} {v}' for k, v in rows[-1].items() if k not in ('backbone', 'size', 'aux')), f'memory {memory:.2f} GB', flush=True)
         if a.steps:
             return
+        a.out.parent.mkdir(parents=True, exist_ok=True)
+        fresh_part = unfinished.with_suffix('.new')
+        torch.save({'model': model.state_dict(), 'kept': kept.state_dict(), 'optimizer': optimizer.state_dict(), 'schedule': schedule.state_dict(), 'rows': rows,
+                    'numpy': rng.bit_generator.state, 'torch': torch.get_rng_state(), 'cuda': torch.cuda.get_rng_state() if device.type == 'cuda' else None}, fresh_part)
+        fresh_part.replace(unfinished)
 
     # The last epoch is kept, not the best one: picking an epoch by the validation part would flatter that part.
-    a.out.parent.mkdir(parents=True, exist_ok=True)
     np.save(a.out.with_suffix('.valid.npy'), p)
     if a.log:
         new = not a.log.exists()
@@ -156,6 +170,7 @@ def main(a):
             w.writeheader() if new else None
             w.writerows(rows)
     torch.save(kept.module.state_dict(), a.out)
+    unfinished.unlink()
 
 
 if __name__ == '__main__':

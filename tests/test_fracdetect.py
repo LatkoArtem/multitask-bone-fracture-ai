@@ -209,7 +209,8 @@ def test_copy_is_found_after_saving_again(atlas, tmp_path):
     assert make_splits.copies(prints, [first.stem], ['near']) == []
 
 
-def test_split_keeps_copies_on_one_side(atlas, tmp_path, capsys):
+def test_split_keeps_copies_on_one_side(atlas, tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(make_splits, 'NEAR', 0)  # all numbers of this tiny atlas are close
     folder = atlas / 'images/Fractured'
     (folder / 'IMG0000000.jpg').write_bytes((folder / 'IMG0000004.jpg').read_bytes())  # train repeats validation
     make_splits.main(atlas, tmp_path / 'splits')
@@ -219,10 +220,19 @@ def test_split_keeps_copies_on_one_side(atlas, tmp_path, capsys):
     assert 'valid and train: 1 of 2' in capsys.readouterr().out
 
 
+def test_split_keeps_one_person_on_one_side(atlas, tmp_path, capsys):
+    make_splits.main(atlas, tmp_path / 'splits')
+    numbers = {p: [int(n[3:10]) for n in pd.read_csv(tmp_path / f'splits/{p}.csv')['image_id']] for p in make_splits.PARTS}
+    assert len(numbers['test']) == 4 and len(numbers['train']) > 0  # the test part stays whole
+    # Odd numbers are hands, even ones are legs.
+    for a, b in (('train', 'valid'), ('train', 'test'), ('valid', 'test')):
+        assert not [(x, y) for x in numbers[a] for y in numbers[b] if abs(x - y) <= make_splits.NEAR and (x - y) % 2 == 0]
+
+
 def test_saved_split():
     parts = {p: [r['image_id'] for r in csv.DictReader((ROOT / f'splits/{p}.csv').open())] for p in make_splits.PARTS}
-    assert {p: len(v) for p, v in parts.items()} == {'train': 3171, 'valid': 458, 'test': 342}
-    assert len({n for v in parts.values() for n in v}) == 3171 + 458 + 342
+    assert {p: len(v) for p, v in parts.items()} == {'train': 1989, 'valid': 370, 'test': 342}
+    assert len({n for v in parts.values() for n in v}) == 1989 + 370 + 342
 
 
 # ── measures ──────────────────────────────────────────────────────────────
@@ -246,6 +256,7 @@ def test_always_yes_is_shown_for_what_it_is():
 
 
 def test_training_and_evaluation_run(atlas, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(make_splits, 'NEAR', 0)  # all numbers of this tiny atlas are close
     make_splits.main(atlas, tmp_path / 'splits')
     (tmp_path / 'configs').mkdir()
     (tmp_path / 'configs/config.yaml').write_text('classifier: {batch_size: 4, learning_rate: 0.001, num_epochs: 3}')
@@ -290,6 +301,12 @@ def test_overlay_changes_only_the_marked_place():
     out = app.overlay(img, mask)
     assert (out[25, 25] == [154, 72, 72]).all() and (out[18, 25] == [255, 60, 60]).all()
     assert (out[:10] == 100).all() and (img == 100).all()
+
+
+def test_app_shows_that_it_is_not_sure():
+    r = {'verdict': 'unsure', 'fracture_prob': 0.2, 'mask': np.zeros((4, 4), np.uint8), 'bone_type': 'Leg', 'bone_probs': {'Leg': 0.9}}
+    html = app.results_html(r, (0.1, 0.4))
+    assert 'The model is not sure, a doctor has to look' in html and '20%' in html and 'limit 10%' in html and 'limit 40%' in html
 
 
 def test_warning_fits_the_model(pipeline):

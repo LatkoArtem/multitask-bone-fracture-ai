@@ -1,4 +1,4 @@
-"""Downloads the two trained models (225 MB) into notebooks/ and, if asked, FracAtlas (338 MB) into data/.
+"""Downloads the trained models into notebooks/ and, if asked, FracAtlas (338 MB) into data/.
 
     python download.py
     python download.py --data
@@ -12,6 +12,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+RELEASE = 'https://github.com/LatkoArtem/multitask-bone-fracture-ai/releases/tag/models-v2'
 DRIVE = 'https://drive.google.com/drive/folders/12xBrGNI7BdlwKPXDO2MbMS25_TzWwuTd'
 FIGSHARE = 'https://doi.org/10.6084/m9.figshare.22363012.v6'
 FILE = 'https://drive.usercontent.google.com/download?id={}&export=download&confirm=t'
