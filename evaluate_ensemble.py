@@ -80,6 +80,12 @@ def ask(model, images, device) -> tuple:
     return torch.cat(p).double().cpu().numpy(), torch.stack(bones).cpu().numpy()
 
 
+@torch.no_grad()
+def ask_coursework(images, device) -> np.ndarray:
+    model = CascadePipeline(COURSEWORK, device=device)
+    return np.array([torch.sigmoid(model.classifier(model._t_cls(image=x)['image'][None].to(device))[1]).item() for x, *_ in images])
+
+
 def choose(a, device):
     states = [torch.load(f, map_location='cpu', weights_only=True) for f in a.readers]
     model = Ensemble(a.backbone, a.size, len(states))
@@ -107,10 +113,9 @@ def test(a, device):
     table = images.data_frame
     broken = table['fractured'].to_numpy() == 1
     new, _ = ask(Ensemble.load(ENSEMBLE), images, device)
-    old_model = CascadePipeline(COURSEWORK, device=device)
-    with torch.no_grad():
-        old = np.array([torch.sigmoid(old_model.classifier(old_model._t_cls(image=x)['image'][None].to(device))[1]).item() for x, *_ in images])
-    pd.DataFrame({'image_id': table['image_id'], 'fractured': table['fractured'], 'coursework': old.round(6), 'new': new.round(6),
+    old = ask_coursework(images, device)
+    # The coursework answers are not rounded: most of them would become exactly 1, and their order, the AUC, would be lost.
+    pd.DataFrame({'image_id': table['image_id'], 'fractured': table['fractured'], 'coursework': old, 'new': new.round(6),
                   'verdict': [verdict(x, at['low'], at['high']) for x in new]}).to_csv(ROOT / 'results/test_predictions.csv', index=False, lineterminator='\n')
 
     print(f'{len(new)} test images, {int(broken.sum())} of them fractured. Limits {at["low"]} and {at["high"]}, chosen on the validation part.')

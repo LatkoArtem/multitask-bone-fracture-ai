@@ -9,7 +9,6 @@ same. --check runs the files on the test images and compares their answers with 
 evaluate_ensemble.py got from PyTorch.
 """
 import argparse
-import json
 from pathlib import Path
 
 import numpy as np
@@ -108,12 +107,11 @@ if __name__ == '__main__':
 
     images, said = split(a.data, 'test', None), pd.read_csv(ROOT / 'results/test_predictions.csv')
     broken = said['fractured'].to_numpy() == 1
-    measured = json.loads((ROOT / 'results/test_summary.json').read_text('utf-8'))  # the table rounds the probabilities
-    for name, column, run in (('coursework.onnx', 'coursework', 'old'), ('ensemble.onnx', 'new', 'new')):
+    for name, column in (('coursework.onnx', 'coursework'), ('ensemble.onnx', 'new')):
         file, truth = session(a.out / name), said[column].to_numpy()
         p = np.array([file.run(None, {'image': images[i][0]})[0][0] for i in range(len(images))])
         print(f'{name}: {len(p)} test images, the probability differs by {np.abs(p - truth).mean():.4f} on average and {np.abs(p - truth).max():.4f} at most, '
-              f'AUC {measured[run]["AUC"][0]:.4f} in PyTorch, {auc(p[broken], p[~broken]):.4f} in the file', flush=True)
+              f'AUC {auc(truth[broken], truth[~broken]):.4f} in PyTorch, {auc(p[broken], p[~broken]):.4f} in the file', flush=True)
         if column == 'new':
             other = sum(verdict(x, limits()['low'], limits()['high']) != v for x, v in zip(p, said['verdict']))
             print(f'  another answer than in the test: {other} of {len(p)}')

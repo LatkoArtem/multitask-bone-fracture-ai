@@ -77,6 +77,13 @@ def test_saved_limits_belong_to_the_saved_answers():
     assert set(table['image_id']) == set(pd.read_csv(ROOT / 'splits/test.csv')['image_id'])
 
 
+def test_saved_answers_give_the_saved_auc():
+    table, summary = pd.read_csv(ROOT / 'results/test_predictions.csv'), json.loads((ROOT / 'results/test_summary.json').read_text('utf-8'))
+    broken = table['fractured'] == 1
+    for column, name in (('coursework', 'old'), ('new', 'new')):
+        assert evaluate_ensemble.auc(table[column][broken], table[column][~broken]) == pytest.approx(summary[name]['AUC'][0], abs=5e-4)
+
+
 def test_not_sure_reaches_the_pipeline(ensemble, tmp_path, monkeypatch):
     ensemble.save(tmp_path / 'e.pth')
     torch.manual_seed(0)
