@@ -66,7 +66,7 @@ h3 { font-size: 16px; }
 main { max-width: 1520px; margin: 0 auto; padding: 0 24px; }
 .opening { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 8px 40px; align-items: end; padding: 24px 0 20px; }
 h1 { font-size: 32px; letter-spacing: -0.018em; line-height: 1.12; }
-.opening p { color: var(--ink-2); max-width: 78ch; }
+.opening p { text-wrap: balance; color: var(--ink-2); max-width: 78ch; }
 
 /* list, film, answers */
 .desk { display: grid; grid-template-columns: 264px minmax(0, 1fr) 372px; height: max(620px, calc(100vh - 208px)); max-height: 860px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }

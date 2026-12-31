@@ -43,11 +43,13 @@ export const text = {
     rows: { 'found or not sure': 'Fractures not called healthy', found: 'Fractures called fractures', 'healthy called healthy': 'Healthy bones called healthy', 'healthy called broken': 'Healthy bones called broken', 'not sure': 'Answer “not sure”', AUC: 'AUC: 0.5 is guessing, 1 is perfect', 'calibration error': 'Gap between promised and real probability' },
     tableNote: 'Small numbers: 95% interval, how much the value could change with other X-rays of the same kind.',
     factsTitle: 'What keeps it honest',
-    facts: (l, r) => [
+    facts: (l, r, c) => [
       `The test list was fixed before training. Everything was chosen on other X-rays: the network, the settings and both limits, ${l}.`,
       'FracAtlas numbers views of one person in a row. Neighbours of test images were taken out of the training part.',
       `Still a weak reader: ${r}. X-rays from other hospitals were not tried.`,
+      `Some of its success may come from the treatment and not from the break: ${c}.`,
     ],
+    treatedFact: (n, m, k, f, h) => `of ${n} fractures already in a cast or held by metal it missed ${m === 0 ? 'none' : m}, of the other ${k} it found only ${f} and missed ${h}`,
     missedFact: (m, n, h, k) => `it called ${m} of ${n} fractures healthy and ${h} of ${k} healthy bones broken`, limitsFact: (a, b) => `${a} and ${b}`,
     footerWarning: 'Not a medical device. If something hurts, see a doctor.',
     credits: `X-rays: ${link(ATLAS, 'FracAtlas')} by Iftekharul Abedeen and co-authors, ${link(CC, 'CC BY 4.0')}, unchanged. Coursework by Artem Latko, 2026.`,
@@ -90,11 +92,13 @@ export const text = {
     rows: { 'found or not sure': 'Переломи, не названі здоровими', found: 'Переломи, названі переломами', 'healthy called healthy': 'Здорові, названі здоровими', 'healthy called broken': 'Здорові, названі зламаними', 'not sure': 'Відповідь «не впевнена»', AUC: 'AUC: 0,5 це вгадування, 1 ідеально', 'calibration error': 'Різниця між обіцяною і справжньою ймовірністю' },
     tableNote: 'Дрібні числа: 95% інтервал, тобто наскільки значення могло б змінитися на інших знімках такого ж роду.',
     factsTitle: 'Чому цьому можна вірити',
-    facts: (l, r) => [
+    facts: (l, r, c) => [
       `Список тестових знімків зафіксовано до навчання. Усе вибрано на інших знімках: мережу, налаштування й обидві межі, ${l}.`,
       'У FracAtlas знімки однієї людини йдуть підряд. Сусідів тестових знімків прибрано з навчальної частини.',
       `Читає вона все ще слабко: ${r}. Знімків з інших лікарень не пробували.`,
+      `Частину успіху може давати лікування, а не сам перелом: ${c}.`,
     ],
+    treatedFact: (n, m, k, f, h) => `з ${n} переломів, які вже в гіпсі або скріплені металом, вона ${m === 0 ? 'не пропустила жодного' : `пропустила ${m}`}, а з решти ${k} знайшла лише ${f} і пропустила ${h}`,
     missedFact: (m, n, h, k) => `${m} з ${n} переломів назвала здоровими, а ${h} з ${k} здорових кісток зламаними`, limitsFact: (a, b) => `${a} і ${b}`,
     footerWarning: 'Це не медичний виріб. Якщо щось болить, ідіть до лікаря.',
     credits: `Знімки: ${link(ATLAS, 'FracAtlas')}, Iftekharul Abedeen та співавтори, ${link(CC, 'CC BY 4.0')}, без змін. Курсова робота Артема Латка, 2026.`,

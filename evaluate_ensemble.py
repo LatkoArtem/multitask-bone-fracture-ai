@@ -2,9 +2,11 @@
 
     python evaluate_ensemble.py choose notebooks/reader-*.pth
     python evaluate_ensemble.py test
+    python evaluate_ensemble.py treated
 
 `choose` puts the readers into one file, notebooks/fracture_ensemble.pth, and writes results/limits.json. `test` changes
-nothing: it compares that file with the coursework classifier on the same images.
+nothing: it compares that file with the coursework classifier on the same images. `treated` counts its answers again for
+the test fractures that are already in a cast or a splint or held by metal: the model may know those instead of the break.
 """
 import argparse
 import json
@@ -129,12 +131,25 @@ def test(a, device):
         print(f'  {new[g].min():.3f} to {new[g].max():.3f}: promised {new[g].mean():.3f}, real {broken[g].mean():.3f}')
 
 
+def treated():
+    """Reads results/test_predictions.csv and results/treated.csv, a list made by eye and not by a doctor."""
+    table = pd.read_csv(ROOT / 'results/test_predictions.csv')
+    broken, helped = table['fractured'] == 1, table['image_id'].isin(pd.read_csv(ROOT / 'results/treated.csv')['image_id'])
+    for name, group in (('in a cast, a splint or with metal', broken & helped), ('without them', broken & ~helped)):
+        said = table['verdict'][group]
+        print(f'{int(group.sum())} test fractures {name}: ' + ', '.join(f'{v} {int((said == v).sum())}' for v in ('fracture', 'unsure', 'healthy'))
+              + f', AUC against the healthy images {auc(table["new"][group], table["new"][~broken]):.3f}')
+
+
 if __name__ == '__main__':
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument('step', choices=['choose', 'test'])
+    a.add_argument('step', choices=['choose', 'test', 'treated'])
     a.add_argument('readers', nargs='*', type=Path)
     a.add_argument('--data', type=Path, default=ROOT / 'data/FracAtlas')
     a.add_argument('--backbone', default='tf_efficientnet_b2.ns_jft_in1k')
     a.add_argument('--size', type=int, default=384)
     a = a.parse_args()
-    (choose if a.step == 'choose' else test)(a, torch.device('cuda' if torch.cuda.is_available() else 'cpu'))
+    if a.step == 'treated':
+        treated()
+    else:
+        (choose if a.step == 'choose' else test)(a, torch.device('cuda' if torch.cuda.is_available() else 'cpu'))

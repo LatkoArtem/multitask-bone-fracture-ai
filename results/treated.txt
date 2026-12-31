@@ -1,0 +1,2 @@
+21 test fractures in a cast, a splint or with metal: fracture 17, unsure 4, healthy 0, AUC against the healthy images 0.977
+40 test fractures without them: fracture 19, unsure 15, healthy 6, AUC against the healthy images 0.867
