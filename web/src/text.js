@@ -37,7 +37,7 @@ export const text = {
     retry: 'Try again', colourful: 'This picture is in colour and does not look like an X-ray. The answers mean nothing here.',
     resultsTitle: n => `All ${n} test X-rays at once`,
     resultsLead: 'One mark is one X-ray, sorted by the answer of the model. Neither model was trained on them.',
-    honest: (u, all, m, n, h, k) => `The second version is still a weak reader. It could not decide on ${u} of ${all} X-rays, called ${m} of ${n} fractures healthy and ${h} of ${k} healthy bones broken.`,
+    honest: (u, all, m, n, h, k) => `The second version is still a weak reader. It could not decide on ${u} of ${all} images, called ${m} of ${n} fractures healthy and ${h} of ${k} healthy bones broken.`,
     crowdOld: 'Coursework model', crowdNew: 'Second version', crowdBroken: 'fracture', crowdWhole: 'healthy bone',
     crowd: { healthy: (w, b) => `${w} healthy, ${b} missed ${b === 1 ? 'fracture' : 'fractures'}`, unsure: (w, b) => `${w} healthy, ${b} fractured`, fracture: (w, b) => `${b} ${b === 1 ? 'fracture' : 'fractures'}, ${w} false ${w === 1 ? 'alarm' : 'alarms'}` },
     open: 'open', tableTitle: 'The same in numbers',
