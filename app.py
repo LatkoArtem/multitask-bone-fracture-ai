@@ -94,7 +94,7 @@ def warning_html(pipeline: CascadePipeline, classifier_name: str) -> str:
 
 
 CSS = """
-.gradio-container { max-width: 1240px !important; margin: 0 auto !important; }
+.gradio-container { width: 100% !important; max-width: 1240px !important; margin: 0 auto !important; }
 footer { display: none !important; }
 #header h1 { font-size: 26px; font-weight: 700; letter-spacing: -.01em; margin: 12px 0 4px; }
 #header p { color: #43555f; margin: 0; }
@@ -114,7 +114,7 @@ footer { display: none !important; }
 # Clinical and light: one blue for actions, colour otherwise only in the answer.
 THEME = gr.themes.Base(primary_hue=gr.themes.colors.cyan, neutral_hue=gr.themes.colors.slate, radius_size=gr.themes.sizes.radius_sm,
                        font=['Source Sans 3', 'Segoe UI', 'sans-serif']).set(
-    body_background_fill='#eef2f5', body_background_fill_dark='#eef2f5', button_primary_background_fill='#0b5a72',
+    body_background_fill='#eef2f5', button_primary_background_fill='#0b5a72',
     button_primary_background_fill_hover='#084558', button_primary_text_color='#ffffff')
 
 
@@ -171,7 +171,8 @@ def main():
         print('No trained models in notebooks/, starting a demo with random answers. To get them: python download.py')
         torch.manual_seed(0)
         demo = build(CascadePipeline())
-    demo.launch(css=CSS, theme=THEME)
+    # Gradio follows the dark theme of the system, and this page is made for the light one.
+    demo.launch(css=CSS, theme=THEME, js="() => document.body.classList.remove('dark')")
 
 
 if __name__ == '__main__':
