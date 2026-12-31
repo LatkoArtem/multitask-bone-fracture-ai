@@ -93,3 +93,4 @@ htmlcov/
 # ============================================================
 node_modules/
 web/public/models/*.onnx
+notebooks/*.valid.npy

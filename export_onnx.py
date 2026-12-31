@@ -5,22 +5,25 @@
 
 The picture goes in as it is, H x W x 3, 8 bits. Resizing and everything after it is part of the file. Weights are
 stored in 8 bits, one scale per channel, and unpacked to 32 bits when the file is opened, so the arithmetic stays the
-same. --check runs PyTorch and the files on the test images and compares the answers.
+same. --check runs the files on the test images and compares their answers with results/test_predictions.csv, which
+evaluate_ensemble.py got from PyTorch.
 """
 import argparse
+import json
 from pathlib import Path
 
 import numpy as np
 import onnx
 import onnxruntime
+import pandas as pd
 import torch
 import torch.nn.functional as F
 from onnx import TensorProto, helper, numpy_helper
 from torch import nn
 
-from evaluate import ROOT, split
+from evaluate import ROOT, auc, split
 from src import FractureSegmenter, MultiTaskClassifier
-from src.ensemble import IMAGENET, Ensemble
+from src.ensemble import IMAGENET, Ensemble, limits, verdict
 
 OUT = ROOT / 'web/public/models'
 
@@ -97,29 +100,27 @@ if __name__ == '__main__':
     a.add_argument('--data', type=Path, default=ROOT / 'data/FracAtlas')
     a.add_argument('--check', action='store_true')
     a = a.parse_args()
-    images = split(a.data, 'test', None) if a.check else None
-    for name, (build, outputs) in models(a.weights).items():
-        model = build().eval()
-        if not a.check:
-            write(model, a.out / name, outputs)
+    if not a.check:
+        for name, (build, outputs) in models(a.weights).items():
+            write(build(), a.out / name, outputs)
             print(f'{name}: {(a.out / name).stat().st_size / 1e6:.1f} MB', flush=True)
-            continue
-        onnx_model, far, rows = session(a.out / name), [], images.data_frame
-        for i in range(len(images)):
-            if name == 'segmenter.onnx' and rows['fractured'][i] == 0:
-                continue
-            image, _, _, mask = images[i]
-            ours, theirs = model(torch.from_numpy(image)), onnx_model.run(None, {'image': image})
-            if name == 'segmenter.onnx':
-                truth = np.array(F.interpolate(torch.from_numpy(mask)[None, None], (512, 512))[0, 0]) > 0.5
-                dice = lambda said: 2 * (said & truth).sum() / (said.sum() + truth.sum() + 1e-7)
-                far.append((dice(ours.detach().numpy() > 0.5), dice(theirs[0] > 0.5)))
-            else:
-                far.append((ours[0].item(), float(theirs[0][0])))
-        far, broken = np.array(far), rows['fractured'].to_numpy() == 1
-        if name == 'segmenter.onnx':
-            print(f'{name}: Dice {far[:, 0].mean():.4f} in PyTorch, {far[:, 1].mean():.4f} in the file, {len(far)} fractured test images')
-        else:
-            from evaluate import auc
-            print(f'{name}: {len(far)} test images, the probability differs by {np.abs(far[:, 0] - far[:, 1]).mean():.4f} on average and {np.abs(far[:, 0] - far[:, 1]).max():.4f} at most,',
-                  'AUC {:.4f} in PyTorch, {:.4f} in the file'.format(*(auc(far[broken, k], far[~broken, k]) for k in (0, 1))), flush=True)
+        raise SystemExit
+
+    images, said = split(a.data, 'test', None), pd.read_csv(ROOT / 'results/test_predictions.csv')
+    broken = said['fractured'].to_numpy() == 1
+    measured = json.loads((ROOT / 'results/test_summary.json').read_text('utf-8'))  # the table rounds the probabilities
+    for name, column, run in (('coursework.onnx', 'coursework', 'old'), ('ensemble.onnx', 'new', 'new')):
+        file, truth = session(a.out / name), said[column].to_numpy()
+        p = np.array([file.run(None, {'image': images[i][0]})[0][0] for i in range(len(images))])
+        print(f'{name}: {len(p)} test images, the probability differs by {np.abs(p - truth).mean():.4f} on average and {np.abs(p - truth).max():.4f} at most, '
+              f'AUC {measured[run]["AUC"][0]:.4f} in PyTorch, {auc(p[broken], p[~broken]):.4f} in the file', flush=True)
+        if column == 'new':
+            other = sum(verdict(x, limits()['low'], limits()['high']) != v for x, v in zip(p, said['verdict']))
+            print(f'  another answer than in the test: {other} of {len(p)}')
+    file, dice = session(a.out / 'segmenter.onnx'), []
+    for i in np.flatnonzero(broken):
+        image, _, _, mask = images[i]
+        truth = F.interpolate(torch.from_numpy(mask)[None, None], (512, 512))[0, 0].numpy() > 0.5
+        marked = file.run(None, {'image': image})[0] > 0.5
+        dice.append(2 * (marked & truth).sum() / (marked.sum() + truth.sum() + 1e-7))
+    print(f'segmenter.onnx: Dice {np.mean(dice):.4f} averaged over {len(dice)} fractured test images')

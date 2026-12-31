@@ -174,6 +174,7 @@ progress:not([value])::-webkit-progress-bar { background: none; }
 /* all the test images */
 .results { padding: 56px 0 48px; }
 .results h2 { font-size: 26px; letter-spacing: -0.015em; }
+.honest { margin-top: 8px; font-size: 18px; line-height: 1.45; font-weight: 600; max-width: 66ch; text-wrap: pretty; }
 .lead { margin-top: 6px; color: var(--ink-2); max-width: 70ch; }
 .crowds { margin-top: 24px; padding: 24px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r); }
 .crowd { display: grid; grid-template-columns: 150px repeat(12, minmax(0, 1fr)); gap: 0 20px; margin: 0; }

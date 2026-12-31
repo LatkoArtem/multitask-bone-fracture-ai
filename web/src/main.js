@@ -211,9 +211,10 @@ function results() {
   const say = all.map(x => [verdict(x.new, limits), x.fractured])
   const count = (v, f) => say.filter(([a, b]) => a === v && !!b === f).length
   const of = f => all.filter(x => !!x.fractured === f).length
+  $('.honest').textContent = t.honest(count('unsure', true) + count('unsure', false), all.length, count('healthy', true), of(true), count('fracture', false), of(false))
   const helped = all.filter(x => data.treated.includes(x.id)).map(x => verdict(x.new, limits)), bare = all.filter(x => x.fractured && !data.treated.includes(x.id)).map(x => verdict(x.new, limits))
   const how = (list, v) => list.filter(x => x === v).length
-  $('.facts-text').innerHTML = t.facts(t.limitsFact(percent(limits.low), percent(limits.high)), t.missedFact(count('healthy', true), of(true), count('fracture', false), of(false)), t.treatedFact(helped.length, how(helped, 'healthy'), bare.length, how(bare, 'fracture'), how(bare, 'healthy'))).map(x => `<p>${x}</p>`).join('')
+  $('.facts-text').innerHTML = t.facts(t.limitsFact(percent(limits.low), percent(limits.high)), t.treatedFact(helped.length, how(helped, 'healthy'), bare.length, how(bare, 'fracture'), how(bare, 'healthy'))).map(x => `<p>${x}</p>`).join('')
 }
 
 function speak(next) {
