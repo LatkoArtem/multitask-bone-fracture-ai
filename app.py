@@ -1,11 +1,11 @@
 """
-FracDetect AI: finds and outlines bone fractures in an X-ray.
-Gradio web page for the two-stage pipeline. Coursework, not a medical device.
+FracDetect: looks for a bone fracture in an X-ray and marks the place.
+Gradio web page for the two-stage pipeline. Study project, not a medical device.
 
     python app.py
-    python app.py --classifier notebooks/classifier_with_healthy.pth
+    python app.py --classifier notebooks/multitask_classifier.pth
 
-Without weights in notebooks/ it starts as a demo with random answers. The port is GRADIO_SERVER_PORT, 7860 by default.
+The second version of the classifier is used by default, the second line runs the coursework one. Without weights in notebooks/ it starts as a demo with random answers. The port is GRADIO_SERVER_PORT, 7860 by default.
 """
 import argparse
 from html import escape
@@ -22,7 +22,7 @@ from src.pipeline import CascadePipeline
 ROOT = Path(__file__).resolve().parent
 NOTEBOOKS = ROOT / 'notebooks'
 HINT = 'Choose an image and press Analyze'
-COURSEWORK_CLASSIFIER = 'multitask_classifier.pth'
+COURSEWORK_CLASSIFIER, SECOND_VERSION = 'multitask_classifier.pth', 'fracture_ensemble.pth'
 
 
 def find_segmenter():
@@ -56,44 +56,32 @@ def overlay(img_rgb: np.ndarray, mask: np.ndarray) -> np.ndarray:
 
 
 # ── HTML ──────────────────────────────────────────────────────────────────
-def bar(label: str, prob: float, color: str) -> str:
-    return f"""
-    <div style="display:flex;align-items:center;gap:12px;font-size:14px;margin-top:6px;">
-      <span style="width:74px;color:#cbd5e1;">{escape(label)}</span>
-      <div style="flex:1;background:#1e293b;border-radius:4px;height:8px;overflow:hidden;">
-        <div style="width:{prob:.0%};height:100%;background:{color};"></div>
-      </div>
-      <span style="width:44px;text-align:right;color:#cbd5e1;">{prob:.0%}</span>
-    </div>"""
+SAID = {'fracture': 'The model says: fracture', 'healthy': 'The model says: no fracture seen',
+        'unsure': 'The model is not sure, a doctor has to look'}
+
+
+def bar(label: str, prob: float, limits=()) -> str:
+    marks = ''.join(f'<u style="left:{x:.0%}" title="limit {x:.0%}"></u>' for x in limits)
+    return f'<div class="bar"><span>{escape(label)}</span><i><b style="width:{prob:.0%}"></b>{marks}</i><span>{prob:.0%}</span></div>'
 
 
 def empty_html(msg: str) -> str:
-    return f'<div style="padding:60px 0;text-align:center;color:#94a3b8;font-size:15px;">{escape(msg)}</div>'
+    return f'<div class="empty">{escape(msg)}</div>'
 
 
-def results_html(r: dict) -> str:
-    broken = r['is_fractured']
-    color = '#f87171' if broken else '#4ade80'
-    if not broken:
-        note = 'The second model did not run.'
+def results_html(r: dict, limits=None) -> str:
+    said = r['verdict']
+    if said == 'healthy':
+        note = 'The second model, the one that marks the place, did not run.'
     elif r['mask'].any():
         note = f"The second model marked {r['mask'].mean():.1%} of the picture."
     else:
         note = 'The second model found no place to mark.'
-    box = 'background:#0f172a;border:1px solid #1e293b;border-radius:10px;padding:14px 18px;margin-bottom:12px;'
+    if limits:
+        note += f' Below {limits[0]:.0%} the answer is "no fracture seen", from {limits[1]:.0%} it is "fracture", between them "not sure".'
     return f"""
-    <div style="color:#e2e8f0;">
-      <div style="{box}border-color:{color};">
-        <div style="font-size:18px;font-weight:700;color:{color};">
-          {'The model says: fracture' if broken else 'The model says: no fracture'}</div>
-        <div style="font-size:14px;color:#cbd5e1;margin-top:4px;">{note}</div>
-        {bar('Fracture', r['fracture_prob'], color)}
-      </div>
-      <div style="{box}">
-        <div style="font-size:16px;font-weight:600;color:#38bdf8;">Bone: {escape(r['bone_type'])}</div>
-        {''.join(bar(name, p, '#38bdf8') for name, p in r['bone_probs'].items())}
-      </div>
-    </div>"""
+    <div class="said {said}"><h3>{SAID[said]}</h3>{bar('Fracture', r['fracture_prob'], limits or (0.5,))}<p>{note}</p></div>
+    <div class="said"><h3>Part of the body: {escape(r['bone_type'])}</h3>{''.join(bar(name, p) for name, p in r['bone_probs'].items())}</div>"""
 
 
 def warning_html(pipeline: CascadePipeline, classifier_name: str) -> str:
@@ -101,113 +89,33 @@ def warning_html(pipeline: CascadePipeline, classifier_name: str) -> str:
     if not pipeline.trained:
         text += ' <b>Demo without trained models:</b> the weights are random, so the answers mean nothing.'
     elif classifier_name == COURSEWORK_CLASSIFIER:
-        text += ' The first model was trained on fractured images only, so it calls every image broken.'
+        text += ' This is the coursework classifier: it was trained on fractured images only, so it calls every image broken.'
     return f'<div id="warning" role="note">{text}</div>'
 
 
 CSS = """
-html, body, #root {
-    background: #020617 !important;
-    min-height: 100vh !important;
-    margin: 0 !important;
-    padding: 0 !important;
-}
-
-body, .gradio-container {
-    background: #020617 !important;
-    font-family: 'Inter', sans-serif !important;
-}
-
-.gradio-container {
-    max-width: 100% !important;
-    width: 100% !important;
-    margin: 0 auto !important;
-    min-height: 100vh !important;
-    background: #020617 !important;
-}
-
-/* Gradio inner wrappers */
-.main, .wrap, .contain,
-div.svelte-1gfkfd6,
-.app, .page,
-.gradio-container > div,
-section.svelte-vt1mxs,
-div.svelte-vt1mxs {
-    background: #020617 !important;
-}
-
-/* Gradio default light panel overrides */
-:root {
-    --body-background-fill: #020617 !important;
-    --background-fill-primary: #020617 !important;
-    --background-fill-secondary: #020617 !important;
-    --panel-background-fill: #020617 !important;
-    --block-background-fill: #020617 !important;
-    --border-color-primary: #1e293b !important;
-}
-
-/* header */
-#header {
-    text-align: center;
-    padding: 32px 0 24px;
-    border-bottom: 1px solid #1e293b;
-    margin-bottom: 28px;
-}
-#header h1 {
-    font-size: 28px;
-    font-weight: 800;
-    color: #f1f5f9;
-    margin: 0 0 6px;
-    letter-spacing: -0.5px;
-}
-#header p {
-    font-size: 14px;
-    color: #94a3b8;
-    margin: 0;
-}
-
-/* panels */
-.panel {
-    background: #0f172a;
-    border: 1px solid #1e293b;
-    border-radius: 12px;
-    padding: 20px;
-}
-
-/* result image */
-#result-img img {
-    border-radius: 10px;
-    border: 1px solid #1e293b;
-}
-
-/* analyze button */
-#analyze-btn {
-    background: linear-gradient(135deg, #0d9488, #0891b2) !important;
-    border: none !important;
-    color: white !important;
-    font-weight: 700 !important;
-    font-size: 15px !important;
-    border-radius: 10px !important;
-    padding: 12px !important;
-    letter-spacing: .3px !important;
-    transition: opacity .2s !important;
-}
-#analyze-btn:hover { opacity: .88 !important; }
-
-#warning {
-    background: #422006;
-    border: 1px solid #f59e0b;
-    border-radius: 10px;
-    color: #fde68a;
-    font-size: 14px;
-    line-height: 1.5;
-    padding: 12px 16px;
-}
-#warning b { color: inherit !important; }  /* Gradio makes bold text dark in the light theme */
-
-/* hide default gradio branding */
+.gradio-container { width: 100% !important; max-width: 1240px !important; margin: 0 auto !important; }
 footer { display: none !important; }
+#header h1 { font-size: 26px; font-weight: 700; letter-spacing: -.01em; margin: 12px 0 4px; }
+#header p { color: #43555f; margin: 0; }
+#warning { background: #f8ecc9; color: #5c3e00; border-radius: 6px; font-size: 15px; line-height: 1.5; padding: 10px 14px; }
+#warning b { color: inherit !important; }  /* Gradio makes bold text dark in the light theme */
+.empty { padding: 48px 0; text-align: center; color: #5b6d78; }
+.said { background: #fff; border: 1px solid #d5dde3; border-radius: 6px; padding: 14px 18px; margin-bottom: 12px; color: #12232d; --c: #0b5a72; }
+.said.fracture { --c: #a3271b; } .said.unsure { --c: #7a5200; } .said.healthy { --c: #17644c; }
+.said h3 { color: var(--c) !important; font-size: 18px; font-weight: 650; margin: 0 0 8px; }
+.said p { color: #43555f; font-size: 15px; margin: 10px 0 0; }
+.bar { display: grid; grid-template-columns: 74px 1fr 44px; gap: 12px; align-items: center; font-size: 15px; margin-top: 6px; }
+.bar i { position: relative; height: 8px; background: #e3e9ed; border-radius: 2px; }
+.bar i b { display: block; height: 100%; background: var(--c); border-radius: 2px; }
+.bar u { position: absolute; top: -4px; width: 2px; height: 16px; background: #12232d; }
+.bar span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 """
+# Clinical and light: one blue for actions, colour otherwise only in the answer.
+THEME = gr.themes.Base(primary_hue=gr.themes.colors.cyan, neutral_hue=gr.themes.colors.slate, radius_size=gr.themes.sizes.radius_sm,
+                       font=['Source Sans 3', 'Segoe UI', 'sans-serif']).set(
+    body_background_fill='#eef2f5', button_primary_background_fill='#0b5a72',
+    button_primary_background_fill_hover='#084558', button_primary_text_color='#ffffff')
 
 
 # ── Gradio layout ─────────────────────────────────────────────────────────
@@ -217,26 +125,26 @@ def build(pipeline: CascadePipeline, classifier_name: str = '', segmenter_name: 
             return None, empty_html('Choose an image first')
         img_rgb = to_rgb(image)
         r = pipeline.predict(img_rgb)
-        return Image.fromarray(img_rgb if r['mask'] is None else overlay(img_rgb, r['mask'])), results_html(r)
+        return Image.fromarray(img_rgb if r['mask'] is None else overlay(img_rgb, r['mask'])), results_html(r, pipeline.limits)
 
     models = f'{classifier_name} and {segmenter_name}' if pipeline.trained else 'random weights'
-    with gr.Blocks(title='FracDetect AI', analytics_enabled=False) as demo:
+    with gr.Blocks(title='FracDetect', analytics_enabled=False) as demo:
         gr.HTML(f"""
         <div id="header">
-          <h1>FracDetect AI</h1>
-          <p>Looks for a bone fracture in an X-ray and outlines it. University coursework.</p>
+          <h1>FracDetect</h1>
+          <p>Looks for a bone fracture in an X-ray and marks the place. Study project.</p>
           <p>Models: {escape(models)}</p>
         </div>""")
         gr.HTML(warning_html(pipeline, classifier_name))
         with gr.Row():
-            with gr.Column(elem_classes='panel'):
+            with gr.Column():
                 # image_mode=None: to_rgb() has to see the 16-bit original
                 img_input = gr.Image(type='pil', image_mode=None, sources=['upload', 'clipboard'], label='X-ray', height=400)
-                btn = gr.Button('Analyze', elem_id='analyze-btn')
+                btn = gr.Button('Analyze', elem_id='analyze-btn', variant='primary')
                 gr.Examples([str(ROOT / 'examples/drawn-broken.png'), str(ROOT / 'examples/drawn-whole.png')],
                             inputs=img_input, label='Drawn examples, not real X-rays')
-            with gr.Column(elem_classes='panel'):
-                img_output = gr.Image(type='pil', label='Result', elem_id='result-img', height=400,
+            with gr.Column():
+                img_output = gr.Image(type='pil', label='Result', height=400,
                                       buttons=['download', 'fullscreen'],  # no button that uploads the picture elsewhere
                                       alt_text='The X-ray with the suspected fracture marked in red')
                 html_output = gr.HTML(empty_html(HINT))
@@ -249,13 +157,13 @@ def build(pipeline: CascadePipeline, classifier_name: str = '', segmenter_name: 
 
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument('--classifier', type=Path, help='default: the coursework one from download.py')
+    a.add_argument('--classifier', type=Path, help='default: the second version, or the coursework one if only that is here')
     a.add_argument('--segmenter', type=Path, help='default: the newest one in notebooks/')
     args = a.parse_args()
     for path in (args.classifier, args.segmenter):
         if path and not path.exists():
             a.error(f'{path} not found')
-    classifier = args.classifier or NOTEBOOKS / COURSEWORK_CLASSIFIER
+    classifier = args.classifier or next((NOTEBOOKS / n for n in (SECOND_VERSION, COURSEWORK_CLASSIFIER) if (NOTEBOOKS / n).exists()), NOTEBOOKS / SECOND_VERSION)
     segmenter = args.segmenter or find_segmenter()
     if classifier.exists() and segmenter:
         demo = build(CascadePipeline(classifier, segmenter), classifier.name, segmenter.name)
@@ -263,7 +171,8 @@ def main():
         print('No trained models in notebooks/, starting a demo with random answers. To get them: python download.py')
         torch.manual_seed(0)
         demo = build(CascadePipeline())
-    demo.launch(css=CSS)
+    # Gradio follows the dark theme of the system, and this page is made for the light one.
+    demo.launch(css=CSS, theme=THEME, js="() => document.body.classList.remove('dark')")
 
 
 if __name__ == '__main__':

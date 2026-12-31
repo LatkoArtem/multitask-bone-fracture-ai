@@ -1,0 +1,4 @@
+coursework.onnx: 342 test images, the probability differs by 0.0000 on average and 0.0006 at most, AUC 0.4319 in PyTorch, 0.4303 in the file
+ensemble.onnx: 342 test images, the probability differs by 0.0052 on average and 0.0887 at most, AUC 0.9051 in PyTorch, 0.9055 in the file
+  another answer than in the test: 7 of 342
+segmenter.onnx: Dice 0.4877 averaged over 61 fractured test images

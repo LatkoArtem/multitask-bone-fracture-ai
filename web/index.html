@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FracDetect: two models read one X-ray</title>
+    <meta name="description" content="A coursework model scored 100% by calling every bone broken. Compare it with its second version on real X-rays, in your browser." />
+    <meta property="og:title" content="FracDetect: two models read one X-ray" />
+    <meta property="og:description" content="A coursework model scored 100% by calling every bone broken. Compare it with its second version on real X-rays." />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/main.js"></script>
+  </head>
+  <body>
+    <svg hidden>
+      <symbol id="i-fracture" viewBox="0 0 20 20"><path d="M10 1.5v6l-3 2.2 6 1.6-3 2.2v5" /></symbol>
+      <symbol id="i-healthy" viewBox="0 0 20 20"><path d="M10 1.5v17" /><path d="M6.5 5.5v9M13.5 5.5v9" opacity=".45" /></symbol>
+      <symbol id="i-unsure" viewBox="0 0 20 20"><path d="M7 7.4a3 3 0 1 1 4.4 2.7c-1 .5-1.4 1.1-1.4 2.4" /><path d="M10 15.6v.4" /></symbol>
+      <symbol id="i-right" viewBox="0 0 20 20"><path d="m4.5 10.5 3.6 3.6 7.4-8" /></symbol>
+      <symbol id="i-wrong" viewBox="0 0 20 20"><path d="m5.5 5.5 9 9m0-9-9 9" /></symbol>
+      <symbol id="i-in" viewBox="0 0 20 20"><path d="M10 4.5v11M4.5 10h11" /></symbol>
+      <symbol id="i-out" viewBox="0 0 20 20"><path d="M4.5 10h11" /></symbol>
+      <symbol id="i-fit" viewBox="0 0 20 20"><path d="M3.5 7.5v-4h4m5 0h4v4m0 5v4h-4m-5 0h-4v-4" /></symbol>
+      <symbol id="i-open" viewBox="0 0 20 20"><path d="M3.5 12.5v3.2c0 .5.3.8.8.8h11.4c.5 0 .8-.3.8-.8v-3.2M10 12.8V3.5m-3.6 3.6L10 3.5l3.6 3.6" /></symbol>
+      <symbol id="i-note" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5" /><path d="M10 9.2v4.6M10 6.2v.4" /></symbol>
+    </svg>
+
+    <header class="top">
+      <a class="brand" href="./"><svg><use href="#i-fracture" /></svg>FracDetect</a>
+      <p class="notice"><svg><use href="#i-note" /></svg><span data-t="notice"></span></p>
+      <nav>
+        <a href="#results" data-t="navResults"></a>
+        <a href="https://github.com/LatkoArtem/multitask-bone-fracture-ai" data-t="navCode"></a>
+        <span class="languages" role="group" data-label="language">
+          <button type="button" data-language="en" lang="en" title="English">EN</button>
+          <button type="button" data-language="uk" lang="uk" title="Українська">УК</button>
+        </span>
+      </nav>
+    </header>
+
+    <main>
+      <div class="opening">
+        <h1 data-t="title"></h1>
+        <p data-t="opening"></p>
+      </div>
+
+      <div class="desk">
+        <section class="list" data-label="listTitle">
+          <div class="list-head">
+            <h2 data-t="listTitle"></h2>
+            <label class="own"><input type="file" accept="image/png,image/jpeg,image/webp,image/bmp" /><svg><use href="#i-open" /></svg><span data-t="own"></span></label>
+            <p data-t="ownNote"></p>
+            <p class="cases-note" data-t="casesNote"></p>
+          </div>
+          <ul class="cases"></ul>
+        </section>
+
+        <section class="viewer" data-label="viewer">
+          <div class="screen">
+          <div class="window" tabindex="0" role="application" data-label="window">
+            <div class="stage"><img class="picture" alt="" decoding="async" fetchpriority="high" /><canvas class="place" hidden></canvas><svg class="outline" hidden preserveAspectRatio="none"></svg></div>
+            <p class="name"></p>
+            <p class="drop" data-t="drop" hidden></p>
+          </div>
+          <div class="layers">
+            <label class="layer people"><input type="checkbox" name="outline" /><span data-t="outline"></span></label>
+            <label class="layer place-slide"><span data-t="strength"></span><input type="range" name="strength" min="0" max="100" value="60" /><output></output></label>
+          </div>
+          </div>
+          <div class="tools">
+            <div class="zoom">
+              <button type="button" data-do="out" data-label="zoomOut"><svg><use href="#i-out" /></svg></button>
+              <output class="zoom-value">100%</output>
+              <button type="button" data-do="in" data-label="zoomIn"><svg><use href="#i-in" /></svg></button>
+              <button type="button" data-do="fit" data-label="fit"><svg><use href="#i-fit" /></svg></button>
+            </div>
+            <label class="slide"><span data-t="light"></span><input type="range" name="light" min="40" max="260" value="100" /><output></output></label>
+            <label class="slide"><span data-t="contrast"></span><input type="range" name="contrast" min="50" max="300" value="100" /><output></output></label>
+            <button type="button" class="plain" data-do="reset" data-t="reset"></button>
+          </div>
+        </section>
+
+        <section class="readings" data-label="readings">
+          <p class="truth"></p>
+          <article class="reading" data-model="old"></article>
+          <article class="reading" data-model="new"></article>
+          <div class="meaning"></div>
+          <div class="place-box"></div>
+          <p class="state" role="status"></p>
+        </section>
+      </div>
+
+      <section class="results" id="results">
+        <h2 data-t="resultsTitle"></h2>
+        <p class="honest"></p>
+        <p class="lead" data-t="resultsLead"></p>
+        <div class="crowds"></div>
+        <div class="numbers">
+          <div>
+            <h3 data-t="tableTitle"></h3>
+            <div class="scroll" tabindex="0" role="region" data-label="tableTitle"><table></table></div>
+            <p class="small" data-t="tableNote"></p>
+          </div>
+          <div class="facts">
+            <h3 data-t="factsTitle"></h3>
+            <div class="facts-text"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p data-t="footerWarning"></p>
+      <p class="credits"></p>
+    </footer>
+    <noscript>This page compares two models in the browser and needs JavaScript. The numbers are in the README: https://github.com/LatkoArtem/multitask-bone-fracture-ai</noscript>
+  </body>
+</html>

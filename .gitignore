@@ -87,3 +87,10 @@ build/
 .pytest_cache/
 .coverage
 htmlcov/
+
+# ============================================================
+# Web demo
+# ============================================================
+node_modules/
+web/public/models/*.onnx
+notebooks/*.valid.npy

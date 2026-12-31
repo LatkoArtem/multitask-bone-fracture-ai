@@ -2,6 +2,7 @@ import torch
 import numpy as np
 import cv2
 
+from .ensemble import Ensemble, limits, verdict
 from .models import MultiTaskClassifier, FractureSegmenter
 from .transforms import get_inference_cls_transform, get_inference_seg_transform
 
@@ -11,8 +12,8 @@ BONE_CLASSES = ['Hand', 'Leg', 'Hip', 'Shoulder', 'Mixed']
 class CascadePipeline:
     """
     Two-stage inference pipeline:
-      Stage 1 — MultiTaskClassifier: bone type + fracture probability
-      Stage 2 — FractureSegmenter:   pixel-wise mask (only if prob > threshold)
+      Stage 1 — the ensemble of the second version or the coursework MultiTaskClassifier: bone type + fracture probability
+      Stage 2 — FractureSegmenter: pixel-wise mask (only if stage 1 does not call the bone healthy)
     """
 
     def __init__(self, classifier_path: str = None, segmenter_path: str = None, device=None):
@@ -22,9 +23,15 @@ class CascadePipeline:
 
         self.classifier = MultiTaskClassifier(num_bone_classes=5, pretrained=False)
         self.segmenter = FractureSegmenter(in_channels=3, out_channels=1, pretrained=False)
+        self.limits = None  # the coursework has one limit, the second version has two and may be not sure
         for model, path in ((self.classifier, classifier_path), (self.segmenter, segmenter_path)):
             if path:
-                model.load_state_dict(torch.load(path, map_location='cpu', weights_only=True))
+                saved = torch.load(path, map_location='cpu', weights_only=True)
+                if 'settings' in saved:
+                    model = self.classifier = Ensemble.load(path)
+                    self.limits = limits()['low'], limits()['high']
+                else:
+                    model.load_state_dict(saved)
             model.to(self.device).eval()
 
         self._t_cls = get_inference_cls_transform()
@@ -35,25 +42,29 @@ class CascadePipeline:
         """
         Args:
             img_rgb:   H×W×3 uint8 RGB numpy array
-            threshold: fracture probability cut-off
+            threshold: fracture probability cut-off of the coursework classifier, the second version has its own limits
 
         Returns:
             bone_type    (str)   — detected bone label(s)
             bone_probs   (dict)  — {label: float probability}
             fracture_prob (float)
             is_fractured (bool)
+            verdict      (str)   — fracture, healthy or unsure
             mask         (H×W uint8 ndarray or None)
         """
         h, w = img_rgb.shape[:2]
 
-        t_cls = self._t_cls(image=img_rgb)['image'].unsqueeze(0).to(self.device)
-        t_seg = self._t_seg(image=img_rgb)['image'].unsqueeze(0).to(self.device)
-
         # ── Stage 1 ──────────────────────────────────────────────────────
-        logits_bone, logits_frac = self.classifier(t_cls)
-        fracture_prob = float(torch.sigmoid(logits_frac).item())
-
-        bone_probs_arr = torch.sigmoid(logits_bone).squeeze().cpu().numpy()
+        if self.limits:
+            p, bones = self.classifier(torch.from_numpy(img_rgb).to(self.device))
+            fracture_prob, bone_probs_arr = float(p.item()), bones.cpu().numpy()
+            said = verdict(fracture_prob, *self.limits)
+        else:
+            t_cls = self._t_cls(image=img_rgb)['image'].unsqueeze(0).to(self.device)
+            logits_bone, logits_frac = self.classifier(t_cls)
+            fracture_prob = float(torch.sigmoid(logits_frac).item())
+            bone_probs_arr = torch.sigmoid(logits_bone).squeeze().cpu().numpy()
+            said = 'fracture' if fracture_prob > threshold else 'healthy'
         bone_probs = {cls: float(p) for cls, p in zip(BONE_CLASSES, bone_probs_arr)}
 
         # Exclude 'Mixed' from individual detection — treat it as derived
@@ -68,7 +79,8 @@ class CascadePipeline:
 
         # ── Stage 2 ──────────────────────────────────────────────────────
         mask = None
-        if fracture_prob > threshold:
+        if said != 'healthy':
+            t_seg = self._t_seg(image=img_rgb)['image'].unsqueeze(0).to(self.device)
             logits_mask = self.segmenter(t_seg)
             mask_prob   = torch.sigmoid(logits_mask).squeeze().cpu().numpy()
             mask_bin    = (mask_prob > 0.5).astype(np.uint8)
@@ -78,6 +90,7 @@ class CascadePipeline:
             'bone_type':     bone_type,
             'bone_probs':    bone_probs,
             'fracture_prob': fracture_prob,
-            'is_fractured':  fracture_prob > threshold,
+            'is_fractured':  said == 'fracture',
+            'verdict':       said,
             'mask':          mask,
         }

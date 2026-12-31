@@ -13,13 +13,17 @@ import cv2
 import numpy as np
 import pandas as pd
 
-from src.dataset import read_image
+from src.dataset import FracAtlasDataset, read_image
 
 PARTS = ('train', 'valid', 'test')
 # Pictures that differ in no more bits are the same picture saved twice: of 256 for the whole one, of 256 for its upper
 # half. The half finds copies whose lower part is too damaged for the first limit. In FracAtlas the upper halves of
 # those differ in 0 to 2 bits, and of the closest two different pictures in 4.
 COPY = 10, 2
+# FracAtlas does not say which images show the same person, but its numbers give it away: the front and the side view of
+# one foot are often 1823 and 1824, and the arm in 1831 wears the same bracelet in 1833. Images of the same part of the
+# body whose numbers differ by no more than this are treated as one person.
+NEAR = 3
 
 
 def fingerprint(path) -> np.ndarray:
@@ -38,6 +42,13 @@ def copies(prints: dict, names, among) -> list:
     return [n for n in names if ((pool != prints[n]).sum(2) <= COPY).any()]
 
 
+def neighbours(names, among, body) -> list:
+    """Which of `names` probably show a person who is also in `among`: a close number and the same part of the body."""
+    number = lambda n: int(''.join(filter(str.isdigit, n)))
+    taken = {(number(n) + i, body[n]) for n in among for i in range(-NEAR, NEAR + 1)}
+    return [n for n in names if (number(n), body[n]) in taken]
+
+
 def deal(healthy: list, sizes: dict, seed: int = 0) -> dict:
     """Shuffles healthy images and cuts them in the proportion of `sizes`."""
     order = np.random.default_rng(seed).permutation(sorted(healthy)).tolist()
@@ -46,7 +57,8 @@ def deal(healthy: list, sizes: dict, seed: int = 0) -> dict:
 
 
 def main(root: Path, out: Path):
-    labels = pd.read_csv(root / 'dataset.csv').set_index('image_id')['fractured']
+    table = pd.read_csv(root / 'dataset.csv').set_index('image_id')
+    labels, body = table['fractured'], table[FracAtlasDataset.BONE_CLASSES].apply(tuple, axis=1)
     official = {p: pd.read_csv(root / f'Utilities/Fracture Split/{p}.csv')['image_id'].tolist() for p in PARTS}
     print('The split that comes with FracAtlas:')
     for p in PARTS:
@@ -66,11 +78,16 @@ def main(root: Path, out: Path):
 
     healthy = deal([n for n in prints if labels[n] == 0], {p: len(official[p]) for p in PARTS})
     new = {p: official[p] + healthy[p] for p in PARTS}
-    # A copy may not sit on both sides. The test part is the most valuable one and stays whole.
-    for p, later in (('train', new['valid'] + new['test']), ('valid', new['test'])):
-        drop = set(copies(prints, new[p], later))
-        new[p] = [n for n in new[p] if n not in drop]
-        print(f'Copies removed from {p}: {len(drop)}')
+    # Neither a copy nor another image of the same person may sit on both sides. The test part stays whole.
+    for what, found in (('Copies', lambda names, among: copies(prints, names, among)),
+                        ('Neighbours', lambda names, among: neighbours(names, among, body))):
+        if what == 'Neighbours':
+            shared = neighbours(new['test'], new['train'], body)
+            print(f'Test images with a neighbour in train, the first split with healthy images: {len(shared)} of {len(new["test"])}, healthy {int((labels[shared] == 0).sum())} of {len(healthy["test"])}')
+        for p, later in (('valid', ('test',)), ('train', ('valid', 'test'))):
+            drop = set(found(new[p], [n for q in later for n in new[q]]))
+            new[p] = [n for n in new[p] if n not in drop]
+            print(f'{what} removed from {p}: {len(drop)}')
 
     out.mkdir(exist_ok=True)
     print('The split with healthy images:')

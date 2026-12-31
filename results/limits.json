@@ -1,0 +1,18 @@
+{
+  "low": 0.0556,
+  "high": 0.4658,
+  "chosen_on": "370 validation images, 77 of them fractured",
+  "rule": "at least 95% of the fractures at or above low, at least 97% of the healthy images below high",
+  "on_validation": {
+    "found or not sure": 0.961,
+    "found": 0.7273,
+    "missed": 0.039,
+    "healthy called healthy": 0.6246,
+    "healthy called broken": 0.0273,
+    "not sure": 0.3243,
+    "right when sure": 0.956,
+    "AUC": 0.9413,
+    "Brier": 0.0693,
+    "calibration error": 0.0371
+  }
+}
