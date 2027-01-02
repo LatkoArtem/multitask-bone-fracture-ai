@@ -5,6 +5,7 @@
 The images are copied as they are. FracAtlas is under CC BY 4.0, the page and the README name its authors.
 """
 import argparse
+import gzip
 import json
 import shutil
 from pathlib import Path
@@ -39,10 +40,13 @@ def main(root: Path):
         cases.append({'id': name[:-4], 'part': next((p for p in ('mixed', *FracAtlasDataset.BONE_CLASSES) if labels[p][name]), 'mixed'), 'fractured': int(labels.fractured[name]),
                       'w': w, 'h': h, 'old': float(table.coursework[name]), 'new': float(table.new[name]),
                       'polygons': [list(zip(s['all_points_x'], s['all_points_y'])) for s in shapes if s.get('name') == 'polygon']})
-    models = {p.stem: p.stat().st_size for p in (WEB / 'public/models').glob('*.onnx')}
+    models = {p.stem: p for p in (WEB / 'public/models').glob('*.onnx')}
+    # What a visitor really downloads: GitHub Pages sends the models and the engine that runs them compressed, with level 5.
+    sent = {name: len(gzip.compress(p.read_bytes(), 5)) for name, p in (*models.items(), ('engine', WEB / 'node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm'))}
     at = limits()
     (WEB / 'src/data.json').write_text(json.dumps({
-        'limits': {'low': at['low'], 'high': at['high']}, 'sizes': models, 'cases': cases, 'table': json.loads((ROOT / 'results/test_summary.json').read_text('utf-8')),
+        'limits': {'low': at['low'], 'high': at['high']}, 'sizes': {name: p.stat().st_size for name, p in models.items()},
+        'sent': sent, 'cases': cases, 'table': json.loads((ROOT / 'results/test_summary.json').read_text('utf-8')),
         'treated': [n[:-4] for n in pd.read_csv(ROOT / 'results/treated.csv')['image_id']],
         'all': [{'id': n[:-4], 'fractured': int(r.fractured), 'old': r.coursework, 'new': r.new} for n, r in table.iterrows()]}, separators=(',', ':')) + '\n', 'utf-8', newline='\n')
     print(f'{len(cases)} images, {len(table)} answers')
