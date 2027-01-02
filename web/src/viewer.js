@@ -30,7 +30,9 @@ export function viewer(root) {
     return [e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2]
   }
 
-  const actions = { in: () => to(zoom * 1.5), out: () => to(zoom / 1.5), fit: () => to(1), reset }
+  // On a phone brightness and contrast are folded behind one button.
+  const fold = () => $('[data-do=tune]').setAttribute('aria-expanded', $('.tools').classList.toggle('open'))
+  const actions = { in: () => to(zoom * 1.5), out: () => to(zoom / 1.5), fit: () => to(1), tune: fold, reset }
   root.addEventListener('click', e => actions[e.target.closest('[data-do]')?.dataset.do]?.())
 
   const area = $('.window')
@@ -87,16 +89,25 @@ export function viewer(root) {
   reset()
 
   return {
-    show(src, alt, w, h) {
-      const fit = () => stage.style.setProperty('--ratio', (w || picture.naturalWidth) / (h || picture.naturalHeight) || 1)
-      picture.onload = fit
+    // Promises the size of the picture. Fails when the file does not open as one.
+    show(src, w, h) {
+      const fit = () => stage.style.setProperty('--ratio', w / h)
       if (w) fit()
-      picture.src = src
-      picture.alt = alt
       place.hidden = true
+      picture.hidden = false
       outline.replaceChildren()
       to(1)
+      return new Promise((resolve, reject) => {
+        picture.onload = () => {
+          ;[w, h] = [picture.naturalWidth, picture.naturalHeight]
+          fit()
+          resolve([w, h])
+        }
+        picture.onerror = reject
+        picture.src = src
+      })
     },
+    hide: () => (picture.hidden = true),
     describe: alt => (picture.alt = alt),
     // Polygons are given in pixels of the original picture.
     outline(polygons, w, h) {
@@ -123,6 +134,5 @@ export function viewer(root) {
       place.hidden = !marked
       return marked / values.length
     },
-    hidePlace: () => (place.hidden = true),
   }
 }

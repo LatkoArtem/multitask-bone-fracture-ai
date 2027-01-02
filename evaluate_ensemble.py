@@ -3,10 +3,12 @@
     python evaluate_ensemble.py choose notebooks/reader-*.pth
     python evaluate_ensemble.py test
     python evaluate_ensemble.py treated
+    python evaluate_ensemble.py near
 
 `choose` puts the readers into one file, notebooks/fracture_ensemble.pth, and writes results/limits.json. `test` changes
 nothing: it compares that file with the coursework classifier on the same images. `treated` counts its answers again for
-the test fractures that are already in a cast or a splint or held by metal: the model may know those instead of the break.
+the test fractures that are already in a cast or a splint or held by metal: the model may know those instead of the break. `near` leaves
+out the test images that may still show a person from the training part.
 """
 import argparse
 import json
@@ -17,6 +19,8 @@ import pandas as pd
 import torch
 
 from evaluate import ROOT, auc, split
+from make_splits import neighbours
+from src.dataset import FracAtlasDataset
 from src.ensemble import Ensemble, limits, verdict
 from src.pipeline import CascadePipeline
 
@@ -146,9 +150,20 @@ def treated():
               + f', AUC against the healthy images {auc(table["new"][group], table["new"][~broken]):.3f}')
 
 
+def near(root: Path):
+    """make_splits.py removes neighbours with exactly the same labels of the body. Here one common part is enough."""
+    table, labels = (pd.read_csv(p).set_index('image_id') for p in (ROOT / 'results/test_predictions.csv', root / 'dataset.csv'))
+    body = labels[FracAtlasDataset.BONE_CLASSES].apply(tuple, axis=1)
+    found = neighbours(table.index, pd.read_csv(ROOT / 'splits/train.csv')['image_id'], body, shared=True)
+    print(f'Test images with a close number and a common part of the body in train: {len(found)} of {len(table)}, {int(table["fractured"][found].sum())} of them fractured')
+    for name, group in (('all of them', table), ('without these', table.drop(found))):
+        broken = group['fractured'] == 1
+        print(f'AUC of the second version, {name}: {auc(group["new"][broken], group["new"][~broken]):.3f} ({int(broken.sum())} fractured, {int((~broken).sum())} healthy)')
+
+
 if __name__ == '__main__':
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument('step', choices=['choose', 'test', 'treated'])
+    a.add_argument('step', choices=['choose', 'test', 'treated', 'near'])
     a.add_argument('readers', nargs='*', type=Path)
     a.add_argument('--data', type=Path, default=ROOT / 'data/FracAtlas')
     a.add_argument('--backbone', default='tf_efficientnet_b2.ns_jft_in1k')
@@ -156,5 +171,7 @@ if __name__ == '__main__':
     a = a.parse_args()
     if a.step == 'treated':
         treated()
+    elif a.step == 'near':
+        near(a.data)
     else:
         (choose if a.step == 'choose' else test)(a, torch.device('cuda' if torch.cuda.is_available() else 'cpu'))

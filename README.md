@@ -62,7 +62,9 @@ First I trained the coursework network again with healthy images. Four runs gave
 
 FracAtlas does not say which images show the same person, but its numbers give it away. The arm in image 1831 wears the same bracelet as the arm in image 1833. In my first split 285 of the 342 test images had such a neighbour in the training part: the same part of the body, a number no more than 3 away. A model can learn to know the person instead of the fracture.
 
-Now [make_splits.py](make_splits.py) keeps neighbours in one part. The test list did not change. 1,182 images left the training part and 88 the validation part, so there is less to learn from. Source: [results/splits.txt](results/splits.txt).
+Now [make_splits.py](make_splits.py) keeps such neighbours in one part. The test list did not change. 1,182 images left the training part and 88 the validation part, so there is less to learn from. Source: [results/splits.txt](results/splits.txt).
+
+The repair is not complete. Two images count as neighbours there only when all their labels of the body are the same. Image 2236, "shoulder", is in the test, and 2237, "hand, shoulder, several parts", stayed in the training part. 52 of the 342 test images still have a close number there with a common part of the body. They did not make the result look better: without them the AUC of the second version is 0.930 instead of 0.905. Source: [results/near.txt](results/near.txt).
 
 ## Everything was chosen before the test
 
@@ -138,11 +140,12 @@ python make_splits.py
 python evaluate.py
 python evaluate_ensemble.py test
 python evaluate_ensemble.py treated
+python evaluate_ensemble.py near
 python export_onnx.py
 python export_onnx.py --check
 ```
 
-`--data` adds FracAtlas, 338 MB. `evaluate.py` measures the coursework models, `evaluate_ensemble.py test` compares both classifiers, `treated` counts the fractures in a cast. The last one runs the files for the browser, whose weights are stored in 8 bits, on the same images. The AUC stays the same, 7 of 342 answers close to a limit change: [results/onnx.txt](results/onnx.txt).
+`--data` adds FracAtlas, 338 MB. `evaluate.py` measures the coursework models, `evaluate_ensemble.py test` compares both classifiers, `treated` counts the fractures in a cast, `near` leaves out the neighbours that are still in the training part. The last one runs the files for the browser, whose weights are stored in 8 bits, on the same images. The AUC stays the same, 7 of 342 answers close to a limit change: [results/onnx.txt](results/onnx.txt).
 
 To train the second version again:
 
@@ -167,10 +170,10 @@ The first repair is [train_classifier.py](train_classifier.py), its epochs are i
 
 ```bash
 python -m pytest
-cd web && npm test
+cd web && npm run build && npm test
 ```
 
-The tests need neither the models nor FracAtlas. Among other things they check that the limits keep their promises, that "not sure" is the same in Python and in the browser code, that the exported files answer like PyTorch, that an interrupted training ends with the same weights, that no image has a neighbour in another part of the split, and that the page shows the numbers of the test run. GitHub Actions runs them on every pull request.
+The tests need neither the models nor FracAtlas. `npm test` opens the built page in an installed Chrome. Among other things the tests check that the limits keep their promises, that "not sure" is the same in Python and in the browser code, that the exported files answer like PyTorch, that an interrupted training ends with the same weights, that no image with the same labels of the body and a close number is in another part of the split, that the page shows the numbers of the test run, and that on a phone the chosen X-ray comes into view. GitHub Actions runs them on every pull request.
 
 What was checked and how:
 
@@ -183,11 +186,11 @@ What was checked and how:
 - Find fractures reliably. It misses one in ten and hands a third of the images back to a doctor. More images of fresh fractures, without a cast, would help most.
 - Prove itself elsewhere. All images come from FracAtlas, X-rays from other hospitals were not tried.
 - Mark the place well. That network learned from 574 images in the coursework, and half of the overlap with the radiologists' outline is still missing.
-- Load fast on a slow connection. The demo needs about 63 MB for both classifiers and 33 MB more for the marked place.
+- Load fast on a slow connection. The demo downloads about 53 MB for both classifiers and 5 MB more for the marked place.
 - Read hospital files. DICOM does not open. PNG, JPEG and WebP work, 16-bit PNG too.
 
 ## The coursework
 
-The technical report is in Ukrainian and stays as it was written, with the 100% in it: [reports/project_report.md](reports/project_report.md).
+The technical report is in Ukrainian and stays as it was written, with the 100% in it and a note above it: [reports/project_report.md](reports/project_report.md).
 
 FracAtlas is by Iftekharul Abedeen and co-authors, [Scientific Data, 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10404222/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The demo shows some of its test images unchanged, and a few more are in the saved outputs of the notebooks, with fractures marked on top. The four networks started from EfficientNet weights published in [timm](https://github.com/huggingface/pytorch-image-models) under Apache 2.0.

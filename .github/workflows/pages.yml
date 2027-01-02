@@ -28,8 +28,6 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
         working-directory: web
-      - run: npm test
-        working-directory: web
       # A browser cannot read files of a release, so they become part of the site. Until there is a release the page
       # still builds: it shows the numbers of the test run and says that the models are not published yet.
       - name: Get the models
@@ -43,6 +41,9 @@ jobs:
           fi
         working-directory: web
       - run: npm run build
+        working-directory: web
+      # Also opens the built page in the Chrome of this machine.
+      - run: npm test
         working-directory: web
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name != 'pull_request'
