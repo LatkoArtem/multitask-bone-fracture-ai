@@ -42,11 +42,14 @@ def copies(prints: dict, names, among) -> list:
     return [n for n in names if ((pool != prints[n]).sum(2) <= COPY).any()]
 
 
-def neighbours(names, among, body) -> list:
-    """Which of `names` probably show a person who is also in `among`: a close number and the same part of the body."""
+def neighbours(names, among, body, shared=False) -> list:
+    """Which of `names` probably show a person who is also in `among`: a close number and exactly the same labels of the
+    body. With `shared` one common part of the body is enough. That finds the ones the split has left in: evaluate_ensemble.py near."""
     number = lambda n: int(''.join(filter(str.isdigit, n)))
-    taken = {(number(n) + i, body[n]) for n in among for i in range(-NEAR, NEAR + 1)}
-    return [n for n in names if (number(n), body[n]) in taken]
+    # The label after the four parts of the body, `mixed`, only says that there are several of them.
+    parts = (lambda n: [i for i, x in enumerate(body[n][:4]) if x]) if shared else lambda n: [body[n]]
+    taken = {(number(n) + i, p) for n in among for p in parts(n) for i in range(-NEAR, NEAR + 1)}
+    return [n for n in names if any((number(n), p) in taken for p in parts(n))]
 
 
 def deal(healthy: list, sizes: dict, seed: int = 0) -> dict:

@@ -1,0 +1,3 @@
+Test images with a close number and a common part of the body in train: 52 of 342, 5 of them fractured
+AUC of the second version, all of them: 0.905 (61 fractured, 281 healthy)
+AUC of the second version, without these: 0.930 (56 fractured, 234 healthy)

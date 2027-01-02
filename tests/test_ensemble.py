@@ -106,6 +106,15 @@ def test_neighbours_are_close_numbers_of_the_same_part():
     assert make_splits.neighbours(list(body)[1:], ['IMG0000010.jpg'], body) == ['IMG0000013.jpg']
 
 
+def test_a_common_part_of_the_body_finds_the_neighbours_left_in():
+    # hand, leg, hip, shoulder, mixed: as in images 2236 and 2237 of FracAtlas
+    body = {'IMG0002236.jpg': (0, 0, 0, 1, 0), 'IMG0002237.jpg': (1, 0, 0, 1, 1), 'IMG0002238.jpg': (1, 1, 0, 0, 1), 'IMG0002246.jpg': (0, 0, 0, 1, 0)}
+    names, train = list(body)[:1], list(body)[1:]
+    assert make_splits.neighbours(names, train, body) == []
+    assert make_splits.neighbours(names, train, body, shared=True) == names
+    assert make_splits.neighbours(names, train[1:], body, shared=True) == []  # no common part, or a number too far away
+
+
 # ── training ──────────────────────────────────────────────────────────────
 def test_training_continues_after_an_interruption(tmp_path, capsys, monkeypatch):
     rng = np.random.default_rng(0)
