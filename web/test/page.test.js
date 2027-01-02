@@ -92,8 +92,9 @@ async function visit(width, height, hash = '') {
   return {
     run, until, size,
     text: selector => run(`document.querySelector(${JSON.stringify(selector)}).innerText`),
-    async press(selector) {
-      const [x, y] = await middle(selector)
+    async press(selector, right = 0) {
+      let [x, y] = await middle(selector)
+      x += right
       if (phone) {
         await on('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
         return on('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
@@ -188,6 +189,25 @@ test('a lost connection is called that, and may be tried again', { timeout: 6000
   await page.press('[data-place]')
   await page.until(`document.querySelector('.place-box progress')`, 'the network for the place loads again')
   assert.match(await page.text('.place-box'), /0 of 9 MB/)
+  await page.close()
+})
+
+test('a finger opens the closest ringed mark of the chart', { timeout: 60000 }, async () => {
+  const page = await visit(390, 844)
+  for (let width = 320; width <= 1000; width += 7) {
+    await page.size(width, 844)
+    const near = await page.run(`(() => {
+      const at = [...document.querySelectorAll('.dots button')].map(e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, e.dataset.id] })
+      return at.flatMap((a, i) => at.slice(i + 1).filter(b => Math.hypot(a[0] - b[0], a[1] - b[1]) < 24).map(b => a[2] + ' ' + b[2]))
+    })()`)
+    assert.deepEqual(near, [], `${width} px`)
+  }
+  // 11 px to the right of a mark a finger is on the wide button of its neighbour already.
+  await page.size(390, 844)
+  const mark = '.crowd.new [data-id=IMG0003520]'
+  assert.equal(await page.run(`(() => { const r = document.querySelector('${mark}').getBoundingClientRect(); return Math.round(document.querySelector('.crowd.new [data-id=IMG0003308]').getBoundingClientRect().x - r.x) })()`), 26)
+  await page.press(mark, 11)
+  await page.until(`document.querySelector('.name').textContent.includes('3520')`, 'the closest mark opens')
   await page.close()
 })
 
